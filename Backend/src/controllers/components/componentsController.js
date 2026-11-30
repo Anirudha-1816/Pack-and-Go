@@ -38,7 +38,6 @@ export const createComponents = (Model) => async (req, res, next) => {
 };
 
 //Reusable controller for getting components
-
 export const getComponents = (Model)=> async (req,res,next)=>{
 
     try {
@@ -63,7 +62,6 @@ export const getComponents = (Model)=> async (req,res,next)=>{
     }
 
 }
-
 
 // Hero slide
 // export const createHeroSlide = createComponents(HeroSlide)

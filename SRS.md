@@ -25,11 +25,13 @@ This document describes the current system as implemented.
 ### 3.1 Accounts & Authentication
 
 **Traveler**
-- Registers with email, full name, gender, password, and terms acceptance.
+- Registers with email, full name, gender, password, city, terms acceptance, and OTP verification.
 - Verifies email via a one-time passcode (OTP) sent by email before registration completes.
 - Signs in with email and password.
 - Session maintained via secure, HTTP-only cookie.
 - Can sign out and view account details.
+- Can update password (current, new, confirm).
+- Can set/get theme preference (light/dark/system).
 
 **Operator**
 - Applies with name, email, password, phone, location, experience, and optional profile photo.
@@ -39,6 +41,7 @@ This document describes the current system as implemented.
 - After approval, signs in with email and password.
 - Session maintained via secure, HTTP-only cookie (separate from traveler/admin cookies).
 - Can sign out.
+- Can view logged-in devices/sessions in settings popup.
 
 **Admin**
 - Signs in with email and password (pre-created admin account).
@@ -145,6 +148,8 @@ This document describes the current system as implemented.
 | Email | Configured mail service (Nodemailer) |
 | Auth | JWT in HTTP-only cookies, bcrypt password hashing |
 | Apis | `axios` |
+| Validation | Zod schema validation |
+| Device Tracking | Session model with device fingerprinting |
 
 - Three independent React apps, each deployed separately.
 - All apps share the same backend API URL (`VITE_API_URL`).
@@ -163,6 +168,9 @@ This document describes the current system as implemented.
 - Operator-created trips require admin approval before going live.
 - Admin can only see/manage operator requests; operators cannot see other operators.
 - Check-in only allowed for upcoming/running trips.
+- User registration validated via Zod schema (email, fullName 2-20 chars, gender enum, password 8+ chars, city, terms=true, OTP 6 digits).
+- Device sessions tracked with fingerprint (IP, user-agent, device info) for security.
+- Theme preference persisted per user (light/dark/system).
 
 ## 6. Important Quality Requirements
 
@@ -217,3 +225,43 @@ Backend API documented in Swagger UI at **`/api-docs`** on the backend host (e.g
 - Operator trip editing after submission
 - Traveler trip cancellation by user
 - Automated refund processing
+
+## 10. Recent Changes (v2.0)
+
+### 10.1 User Registration with Zod Validation
+- Added comprehensive Zod validation schema for traveler registration
+- Fields validated: email (format, lowercase), fullName (2-20 chars), gender (enum), password (8+ chars), city, terms (literal true), OTP (6 digits)
+- Server-side validation via middleware before controller execution
+
+### 10.2 User Model Enhancements
+- Enabled Mongoose validators on User schema: email format/length, fullName min/max, gender enum, password min/max
+- Theme preference field with default 'system'
+
+### 10.3 Theme Preference
+- Users can set theme: light, dark, or system
+- Persisted in user document
+- Retrieved on each session for consistent UI
+
+### 10.4 Device Session Tracking
+- Session model tracks: userId, role, device fingerprint (IP, user-agent, device type/browser/OS), login/logout times, active status
+- Operators can view their active sessions in settings popup
+- Secure logout clears session and HTTP-only cookie
+
+### 10.5 API Additions
+
+#### User Auth Endpoints
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/users/register` | Public | Register traveler with Zod-validated data + OTP |
+| `POST` | `/users/login` | Public | Login, returns JWT in HTTP-only cookie, creates session |
+| `POST` | `/users/logout` | User | Logout, clears cookie, marks session ended |
+| `GET` | `/users/me` | User | Get current user profile |
+| `PUT` | `/users/password` | User | Update password (current, new, confirm) |
+| `GET` | `/users/theme` | User | Get theme preference |
+| `PUT` | `/users/theme` | User | Update theme preference (light/dark/system) |
+
+#### Device Sessions (Operator)
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `GET` | `/operator/sessions` | Operator | List active device sessions |
+| `DELETE` | `/operator/sessions/:id` | Operator | Revoke specific session |

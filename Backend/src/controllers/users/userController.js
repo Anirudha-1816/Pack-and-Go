@@ -1,13 +1,21 @@
-import User from "../../models/users/usersModel.js";
+//npm imports 
 import bcrypt from "bcrypt";
 import jwt  from 'jsonwebtoken'
-import statusCode from "../../utils/statusCodes.js";
-import { logActivity } from "../../controllers/admin/adminSettingsController.js";
-
 import crypto from "node:crypto";
-import Session from "../../models/sessions/sessionModel.js"; 
+
+//Utils 
+import statusCode from "../../utils/statusCodes.js";
+
+//Utility Functions
+import { logActivity } from "../../controllers/admin/adminSettingsController.js";
 import { getRequestInfo } from "../../utils/device/getRequestInfo.js";
 
+//Modals
+import User from "../../models/users/usersModel.js";
+import Session from "../../models/sessions/sessionModel.js"; 
+
+
+//Create a User 
 export const createUser = async (req, res, next) => {
   try {
     const {
@@ -72,7 +80,7 @@ export const createUser = async (req, res, next) => {
   }
 };
 
-
+//Login the User
 export const loginUser = async (req, res, next) => {
   try {
     const { email, password } = req.body ?? {};
@@ -162,6 +170,7 @@ export const loginUser = async (req, res, next) => {
   }
 };
 
+//Logout the User
 export const logoutUser = async (req, res, next) => {
   try {
     const isProduction = process.env.NODE_ENV === "production";
@@ -183,6 +192,7 @@ export const logoutUser = async (req, res, next) => {
   }
 };
 
+//Get current user
 export const getCurrentUser =  async (req,res,next) => {
 
   try {
@@ -207,6 +217,7 @@ export const getCurrentUser =  async (req,res,next) => {
   }
 }
 
+//Update user password
 export const updatePassword = async (req, res, next) => {
   try {
     const { currentPassword, newPassword, confirmPassword } = req.body ?? {};
@@ -288,26 +299,7 @@ export const updatePassword = async (req, res, next) => {
   }
 };
 
-export const getThemePreference = async (req, res, next) => {
-  try {
-    const user = await User.findById(req.user.userId).select('themePreference');
-
-    if (!user) {
-      const error = new Error("User not found");
-      error.statusCode = statusCode.UNAUTHORIZED;
-      error.extraDetails = "This user is no longer available";
-      return next(error);
-    }
-
-    return res.status(statusCode.OK).json({
-      success: true,
-      data: { themePreference: user.themePreference || 'system' },
-    });
-  } catch (err) {
-    next(err);
-  }
-};
-
+// Change theme of the app 
 export const updateThemePreference = async (req, res, next) => {
   try {
     const { themePreference } = req.body ?? {};
@@ -342,4 +334,24 @@ export const updateThemePreference = async (req, res, next) => {
   }
 };
 
+//Get the theme to show every time 
+export const getThemePreference = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.userId).select('themePreference');
+
+    if (!user) {
+      const error = new Error("User not found");
+      error.statusCode = statusCode.UNAUTHORIZED;
+      error.extraDetails = "This user is no longer available";
+      return next(error);
+    }
+
+    return res.status(statusCode.OK).json({
+      success: true,
+      data: { themePreference: user.themePreference || 'system' },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
 
