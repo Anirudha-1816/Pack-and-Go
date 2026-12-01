@@ -11,7 +11,7 @@ import {
   isTripDateAvailable,
   validateBookingId,
   validateCreatePayment,
-} from "../src/utils/paymentUtils.js";
+} from "../src/utils/payments/paymentUtils.js";
 import { handleStripeWebhook } from "../src/services/paymentService.js";
 
 // Convert a database rupee price into the one paise amount saved to a booking.

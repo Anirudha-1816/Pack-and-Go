@@ -75,6 +75,8 @@ export const approveOperatorTrip = async (operatorTripId) => {
 
       // Type
       tripType: operatorTrip.tripType,
+      category: operatorTrip.category,
+      categoryDetails: operatorTrip.categoryDetails,
 
       // Includes
       meals: operatorTrip.meals,

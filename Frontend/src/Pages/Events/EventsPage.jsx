@@ -1,14 +1,10 @@
 import { useEffect, useState } from "react";
-import { useNavigate } from "react-router-dom";
 import apiComponents from "../../apis/apiComponents";
 import useAuthStore from "../../Stores/authStore";
 import Navbar from "../../Components/Navbar/Navbar";
 import EventsComponent from "../../sections/Destinations/CityEvents";
-import { EventCard } from "../../sections/Destinations/CityEvents";
-
 export default function EventsPage() {
   const { user, fetchUser } = useAuthStore();
-  const navigate = useNavigate();
   const [events, setEvents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");

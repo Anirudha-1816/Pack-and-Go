@@ -1,18 +1,20 @@
 //npm imports 
 import bcrypt from "bcrypt";
 import jwt  from 'jsonwebtoken'
-import crypto from "node:crypto";
 
 //Utils 
 import statusCode from "../../utils/statusCodes.js";
 
 //Utility Functions
 import { logActivity } from "../../controllers/admin/adminSettingsController.js";
-import { getRequestInfo } from "../../utils/device/getRequestInfo.js";
+import {
+  createAuthSession,
+  revokeAuthSession,
+  revokeOtherAuthSessions,
+} from "../../utils/sessions/authSession.js";
 
 //Modals
 import User from "../../models/users/usersModel.js";
-import Session from "../../models/sessions/sessionModel.js"; 
 
 
 //Create a User 
@@ -27,17 +29,9 @@ export const createUser = async (req, res, next) => {
       city
     } = req.body;
 
-    const verificationEmail = req.body.email;
-
-
-
-    // 1. Confirm the email matches the verified email
-    if (
-      !verificationEmail ||
-      verificationEmail.trim().toLowerCase() !== email
-    ) {
+    if (!req.verifiedEmail || req.verifiedEmail !== email) {
       const error = new Error("Email verification failed");
-      error.statusCode = statusCode.BAD_REQUEST;
+      error.status = statusCode.FORBIDDEN;
       return next(error);
     }
 
@@ -117,29 +111,16 @@ export const loginUser = async (req, res, next) => {
       return next(error);
     }
 
-    // 1. Generate a unique session ID
-    const sessionId = crypto.randomUUID();
-
-    // 2. Collect device and request information
-    const requestInfo = getRequestInfo(req);
-
-    // 3. Set session expiry to 7 days
+    // Keep the database session and JWT expiration aligned.
     const expiresAt = new Date(
       Date.now() + 7 * 24 * 60 * 60 * 1000
     );
+    const sessionId = await createAuthSession(req, user._id, "user", expiresAt);
 
-    // 4. Save the session in MongoDB
-    await Session.create({
-      user: user._id,
-      sessionId,
-      ...requestInfo,
-      expiresAt,
-    });
-
-    // 5. Generate JWT linked to this session
     const token = jwt.sign(
       {
         userId: user._id,
+        role: "user",
         sessionId,
       },
       process.env.JWT_SECRET,
@@ -154,6 +135,7 @@ export const loginUser = async (req, res, next) => {
       httpOnly: true,
       secure: isProduction,
       sameSite: isProduction ? "none" : "lax",
+      path: "/",
       maxAge: cookieMaxAge,
       expires: expiresAt,
     });
@@ -173,6 +155,7 @@ export const loginUser = async (req, res, next) => {
 //Logout the User
 export const logoutUser = async (req, res, next) => {
   try {
+    await revokeAuthSession(req.user);
     const isProduction = process.env.NODE_ENV === "production";
 
     res.clearCookie("token", {
@@ -188,7 +171,7 @@ export const logoutUser = async (req, res, next) => {
       message: "Logged out successfully",
     });
   } catch (error) {
-    next(error);
+    return next(error);
   }
 };
 
@@ -284,6 +267,7 @@ export const updatePassword = async (req, res, next) => {
     const hashedPassword = await bcrypt.hash(newPassword, 10);
     user.password = hashedPassword;
     await user.save();
+    await revokeOtherAuthSessions(req.user);
 
     // Log successful password change
     await logActivity(req.user, "Changed password", "Security settings", "Success");

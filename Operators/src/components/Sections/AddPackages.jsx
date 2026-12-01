@@ -364,6 +364,7 @@ export default function OperatorAddPackage() {
 
     const payload = {
       ...rest, // already has stays, travel, pickupDropType, maxTravelers, etc.
+      category: "curated-trips",
       destination: location,
       from,
       to,

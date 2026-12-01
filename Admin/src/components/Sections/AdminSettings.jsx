@@ -91,9 +91,6 @@ const DEMO_LOGS = [
 
 // Which sections have backend endpoints
 const CONNECTED_SECTIONS = ["policies", "logs"];
-const PARTIAL_SECTIONS = ["profile"]; // fetch only
-const DEMO_SECTIONS = ["notifications", "platform", "payments", "security", "system"];
-
 const TABS = [
   { id: "profile", label: "Profile & account", Icon: FaUser },
   { id: "notifications", label: "Notifications", Icon: FaBell },

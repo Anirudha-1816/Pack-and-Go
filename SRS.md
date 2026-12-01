@@ -265,3 +265,4 @@ Backend API documented in Swagger UI at **`/api-docs`** on the backend host (e.g
 |--------|------|------|-------------|
 | `GET` | `/operator/sessions` | Operator | List active device sessions |
 | `DELETE` | `/operator/sessions/:id` | Operator | Revoke specific session |
+

@@ -1,5 +1,5 @@
 import express from 'express'
-import { createOtp, verifyOtp } from '../../controllers/Verivications/otpVerificationController.js'
+import { createOtp, verifyOtp } from '../../controllers/Verifications/otpVerificationController.js'
 
 const verificationRoutes =  express.Router()
 

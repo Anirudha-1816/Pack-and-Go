@@ -2,6 +2,7 @@
 // Needs: npm i react-hook-form lucide-react react-hot-toast
 import { useState, useEffect } from "react";
 import { useForm } from "react-hook-form";
+import { useLocation } from "react-router-dom";
 import toast from "react-hot-toast";
 import tripsBaseUrlApi from "../../apis/tripsApi";
 import {
@@ -316,6 +317,7 @@ function UploadingOverlay({ progress }) {
 
 // ---------- Main Component ----------
 export default function SocialEventsForm() {
+  const routerLocation = useLocation();
   const {
     register,
     handleSubmit,
@@ -366,7 +368,10 @@ export default function SocialEventsForm() {
 
     const payload = {
       ...rest,
-      category: "social-gatherings",
+      category:
+        routerLocation.state?.category === "networking-meetups"
+          ? "networking-meetups"
+          : "social-gatherings",
       categoryDetails: {
         eventType: rest.eventType,
         ageGroup: rest.ageGroup,
@@ -400,6 +405,7 @@ export default function SocialEventsForm() {
     formData.append("categoryDetails", JSON.stringify(payload.categoryDetails));
 
     Object.keys(payload).forEach((key) => {
+      if (key === "categoryDetails") return;
       const value = payload[key];
       if (value === undefined || value === null) return;
       formData.append(key, String(value));

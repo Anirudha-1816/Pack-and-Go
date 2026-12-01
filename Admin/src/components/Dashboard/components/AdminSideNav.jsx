@@ -1,16 +1,15 @@
 import {  useEffect ,useState} from "react";
 import { NavLink ,useNavigate} from "react-router-dom";
+
 import useAuthStore from "../../../store/authStore";
 import styles from '../AdminDashboard.module.css'
+ 
 import baseApi from "../../../api/baseApi";
 
-
-
 import {
-  FaSignOutAlt, 
+  FaSignOutAlt,
   FaLayerGroup,
   FaClipboardList,
-  FaEnvelope,
   FaUsers,
   FaStar, 
   FaSuitcaseRolling,
@@ -18,7 +17,6 @@ import {
 } from "react-icons/fa";
 
 import {FaGear} from "react-icons/fa6"
-
 
 const AdminSideNav = () => {
 
@@ -50,7 +48,6 @@ const nav = [
   { to: "/admin/bookings", label: "Check bookings", icon: <FaCalendarCheck /> },
   { to: "/admin/operator-requests", label: "Operator requests", icon: <FaUsers /> },
   { to: "/admin/operator-trips", label: "Operator trips", icon: <FaClipboardList /> },
-  { to: "/admin/messages", label: "Messages", icon: <FaEnvelope />, badge: 3 },
   { to: "/admin/feedback", label: "Feedbacks", icon: <FaStar /> },
   { to: "/admin/content-management", label: "Content management", icon: <FaLayerGroup /> },
 
@@ -102,7 +99,7 @@ const navigate = useNavigate();
             </NavLink>
           ))}
           <button className={`${styles.item} ${styles.logout} animate-slide-up`} onClick={logout}>
-            <FaSignOutAlt /> Log out
+            <FaSignOutAlt /> LogOut
           </button>
         </aside>
 

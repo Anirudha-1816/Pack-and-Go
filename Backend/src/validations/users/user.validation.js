@@ -29,10 +29,5 @@ export const userRegisterSchema = z.object({
 
   terms: z.literal(true, {
     error: "You must accept the terms and conditions"
-  }),
-
-  otp: z
-    .string()
-    .length(6, "OTP must be 6 digits")
-    .regex(/^\d{6}$/, "OTP must contain only digits")
+  })
 });

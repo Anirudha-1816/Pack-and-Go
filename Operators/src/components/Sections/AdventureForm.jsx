@@ -15,10 +15,8 @@ import {
   MapPin,
   Mountain,
   Shield,
-  Clock,
   HardHat,
   CheckCircle,
-  XCircle,
 } from "lucide-react";
 
 // ---------- Dropdown / choice options ----------
@@ -65,8 +63,6 @@ const fitnessRequirements = [
   { value: "good", label: "Good Physical Fitness" },
   { value: "high", label: "High Endurance Required" },
 ];
-
-const tierOptions = ["Not included", "Budget", "Deluxe", "Premium", "Not needed"];
 
 const pickupDropOptions = [
   { value: "group", label: "Pickup & drop service" },
@@ -234,34 +230,6 @@ function ImagePicker({ name, label, hint, register, error, className = "" }) {
   );
 }
 
-function TierPicker({ name, label, register, error, options = tierOptions }) {
-  return (
-    <Field label={label} error={error}>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <label key={option} className="cursor-pointer">
-            <input
-              type="radio"
-              value={option}
-              className="peer sr-only"
-              {...register(name, { required: `Please choose a ${label.toLowerCase()} option` })}
-            />
-            <span
-              className={`block rounded-full border px-4 py-2 text-sm text-slate-600 transition
-                         hover:border-teal-700 peer-checked:border-teal-800 peer-checked:bg-teal-800
-                         peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-teal-700/20 ${
-                           error ? "border-red-300" : "border-slate-200"
-                         }`}
-            >
-              {option}
-            </span>
-          </label>
-        ))}
-      </div>
-    </Field>
-  );
-}
-
 function UploadingOverlay({ progress }) {
   return (
     <div
@@ -300,9 +268,6 @@ export default function AdventureForm() {
     handleSubmit,
     watch,
     reset,
-    control,
-    trigger,
-    setError,
     formState: { errors, isSubmitting },
   } = useForm({
     defaultValues: {
@@ -317,14 +282,13 @@ export default function AdventureForm() {
   const [uploadProgress, setUploadProgress] = useState(0);
 
   const activityType = watch("activityType");
-  const durationUnit = watch("durationUnit");
   const pickupDropType = watch("pickupDropType");
   const termsType = watch("termsType");
   const isSelfService = pickupDropType === "self";
 
   const today = getToday();
 
-  const onInvalid = (formErrors) => {
+  const onInvalid = () => {
     showError("Please fix the highlighted fields and try again.");
   };
 
@@ -375,6 +339,7 @@ export default function AdventureForm() {
     formData.append("categoryDetails", JSON.stringify(payload.categoryDetails));
 
     Object.keys(payload).forEach((key) => {
+      if (key === "categoryDetails") return;
       const value = payload[key];
       if (value === undefined || value === null) return;
       formData.append(key, String(value));

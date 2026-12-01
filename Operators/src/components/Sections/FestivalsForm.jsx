@@ -1,7 +1,7 @@
 // Festivals & Celebrations Form
 // Needs: npm i react-hook-form lucide-react react-hot-toast
 import { useState, useEffect } from "react";
-import { useForm, useFieldArray } from "react-hook-form";
+import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import tripsBaseUrlApi from "../../apis/tripsApi";
 import {
@@ -13,9 +13,6 @@ import {
   Loader2,
   PackagePlus,
   MapPin,
-  Plus,
-  Trash2,
-  X,
   Utensils,
   Music,
 } from "lucide-react";
@@ -50,8 +47,6 @@ const dressCodeOptions = [
   "No Dress Code",
   "Other",
 ];
-
-const tierOptions = ["Not included", "Budget", "Deluxe", "Premium", "Not needed"];
 
 const pickupDropOptions = [
   { value: "group", label: "Pickup & drop service" },
@@ -219,34 +214,6 @@ function ImagePicker({ name, label, hint, register, error, className = "" }) {
   );
 }
 
-function TierPicker({ name, label, register, error, options = tierOptions }) {
-  return (
-    <Field label={label} error={error}>
-      <div className="flex flex-wrap gap-2">
-        {options.map((option) => (
-          <label key={option} className="cursor-pointer">
-            <input
-              type="radio"
-              value={option}
-              className="peer sr-only"
-              {...register(name, { required: `Please choose a ${label.toLowerCase()} option` })}
-            />
-            <span
-              className={`block rounded-full border px-4 py-2 text-sm text-slate-600 transition
-                         hover:border-teal-700 peer-checked:border-teal-800 peer-checked:bg-teal-800
-                         peer-checked:text-white peer-focus-visible:ring-4 peer-focus-visible:ring-teal-700/20 ${
-                           error ? "border-red-300" : "border-slate-200"
-                         }`}
-            >
-              {option}
-            </span>
-          </label>
-        ))}
-      </div>
-    </Field>
-  );
-}
-
 function UploadingOverlay({ progress }) {
   return (
     <div
@@ -285,9 +252,6 @@ export default function FestivalsForm() {
     handleSubmit,
     watch,
     reset,
-    control,
-    trigger,
-    setError,
     formState: { errors, isSubmitting },
   } = useForm({
     defaultValues: { termsType: "regular", pickupDropType: "group", dressCode: "No Dress Code" },
@@ -304,7 +268,7 @@ export default function FestivalsForm() {
 
   const today = getToday();
 
-  const onInvalid = (formErrors) => {
+  const onInvalid = () => {
     showError("Please fix the highlighted fields and try again.");
   };
 
@@ -349,6 +313,7 @@ export default function FestivalsForm() {
     formData.append("categoryDetails", JSON.stringify(payload.categoryDetails));
 
     Object.keys(payload).forEach((key) => {
+      if (key === "categoryDetails") return;
       const value = payload[key];
       if (value === undefined || value === null) return;
       formData.append(key, String(value));

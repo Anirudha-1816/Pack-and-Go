@@ -18,7 +18,7 @@ async function withRetry(request, retries = 2, delayMs = 3000) {
   }
 }
 
-const useAuthStore = create((set, get) => ({
+const useAuthStore = create((set) => ({
   user: null,
   isAuthenticated: false,
   isLoading: true,

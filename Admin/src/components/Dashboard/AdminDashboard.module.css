@@ -214,10 +214,10 @@
   padding-top: 0.85rem;
   border-top: 1px solid rgba(255, 255, 255, 0.14);
   border-radius: 0 0 1rem 1rem;
-  color: #e2c78f;
+  color: #da9a9a;
 }
 
-.logout:hover { background: var(--coral); color: #fff; }
+.logout:hover { background: var(--red); color: #cd4d4d; }
 
 /* ---------- Main (grows over the sidebar when it closes) ---------- */
 .main {

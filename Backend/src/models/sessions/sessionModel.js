@@ -10,6 +10,13 @@ const sessionSchema = new mongoose.Schema(
       index: true,
     },
 
+    role: {
+      type: String,
+      enum: ["user", "admin", "operator"],
+      default: "user",
+      required: true,
+    },
+
     sessionId: {
       type: String,
       required: [true, "Session ID is required"],

@@ -1,5 +1,4 @@
 import { useState, useEffect, useCallback } from "react";
-import { useNavigate } from "react-router-dom";
 import {
   Star,
   MapPin,
@@ -8,7 +7,6 @@ import {
   CheckCircle,
   Sparkles,
   Shield,
-  Heart,
   X,
   Loader2,
 } from "lucide-react";
@@ -16,207 +14,10 @@ import { useForm } from "react-hook-form";
 import toast from "react-hot-toast";
 import Navbar from "../../Components/Navbar/Navbar";
 import Footer from "../../Components/Footer/Footer";
-import useAuthStore from "../../Stores/authStore";
 import apiFeedback from "../../apis/apiFeedback";
-import styles from "./FeedbackPage.module.css";
-
-// ---------- helpers ----------
-const formatDate = (dateStr) =>
-  new Date(dateStr).toLocaleDateString("en-IN", {
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-
-const getInitials = (name) =>
-  name
-    .split(" ")
-    .map((w) => w[0])
-    .join("")
-    .slice(0, 2)
-    .toUpperCase();
-
-const getCategoryColor = (category) => {
-  const colors = {
-    "Curated Trips": "bg-teal-100 text-teal-800",
-    "Adventure & Outdoors": "bg-orange-100 text-orange-800",
-    "Festivals & Celebrations": "bg-pink-100 text-pink-800",
-    "Networking & Learning Meetups": "bg-blue-100 text-blue-800",
-    "Social Gatherings & Parties": "bg-purple-100 text-purple-800",
-    "Customer Support": "bg-green-100 text-green-800",
-  };
-  return colors[category] || "bg-slate-100 text-slate-800";
-};
-
-const renderStars = (rating, size = "md") => {
-  const sizeClasses = {
-    sm: "h-4 w-4",
-    md: "h-5 w-5",
-    lg: "h-6 w-6",
-  };
-  return (
-    <span className="flex items-center gap-0.5" aria-label={`${rating} out of 5 stars`}>
-      {[...Array(5)].map((_, i) => (
-        <Star
-          key={i}
-          className={`${sizeClasses[size]} ${
-            i < rating ? "text-amber-400 fill-amber-400" : "text-slate-300"
-          }`}
-        />
-      ))}
-    </span>
-  );
-};
 
 // ---------- small components ----------
-
-function ReviewCard({ review, isMyReview, onEdit, onDelete }) {
-  return (
-    <article className={styles.reviewCard}>
-      <div className={styles.reviewHeader}>
-        <div className="flex items-center gap-3">
-          <div className={styles.avatar}>
-            {review.user?.profileImage ? (
-              <img src={review.user.profileImage} alt="" />
-            ) : (
-              getInitials(review.user?.fullName || review.reviewer?.name || "User")
-            )}
-          </div>
-          <div>
-            <p className={styles.reviewerName}>
-              {review.user?.fullName || review.reviewer?.name || "Traveler"}
-            </p>
-            <p className={styles.reviewerMeta}>
-              <MapPin className={styles.metaIcon} aria-hidden="true" />
-              {review.user?.city || review.reviewer?.location || "Unknown"}
-              <span className="mx-2" aria-hidden="true">·</span>
-              <Calendar className={styles.metaIcon} aria-hidden="true" />
-              {formatDate(review.createdAt || review.date)}
-            </p>
-          </div>
-        </div>
-        <div className={styles.ratingRow}>
-          <span className={styles.ratingValue}>{review.rating.toFixed(1)}</span>
-          {renderStars(review.rating, "sm")}
-        </div>
-      </div>
-
-      {review.title && (
-        <h3 className={styles.reviewTitle}>{review.title}</h3>
-      )}
-
-      <p className={styles.reviewText}>{review.description}</p>
-
-      {review.trip && (
-        <div className={styles.tripInfo}>
-          <span className={styles.tripBadge}>
-            Trip: {review.trip.title || `${review.trip.from} → ${review.trip.to}`}
-          </span>
-        </div>
-      )}
-
-      <div className={styles.reviewFooter}>
-        <div className="flex items-center gap-2 flex-wrap">
-          <span className={`inline-flex items-center rounded-full px-2.5 py-1 text-xs font-semibold ${getCategoryColor(review.category)}`}>
-            {review.category}
-          </span>
-          {review.verified && (
-            <span className="inline-flex items-center gap-1 rounded-full bg-green-100 text-green-800 px-2.5 py-1 text-xs font-semibold" title="Verified booking">
-              <CheckCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-              Verified
-            </span>
-          )}
-        </div>
-        <div className="flex items-center gap-1.5 text-sm font-medium text-slate-500">
-          <MessageSquare className={styles.helpfulIcon} aria-hidden="true" />
-          <span>{review.helpful || 0} helpful</span>
-        </div>
-      </div>
-
-      {isMyReview && (
-        <div className={styles.myReviewActions}>
-          <button
-            type="button"
-            className="text-sm font-medium text-blue-600 hover:text-blue-700 hover:underline"
-            onClick={() => onEdit(review)}
-          >
-            Edit
-          </button>
-          <button
-            type="button"
-            className="text-sm font-medium text-red-600 hover:text-red-700 hover:underline ml-4"
-            onClick={() => onDelete(review)}
-          >
-            Delete
-          </button>
-        </div>
-      )}
-    </article>
-  );
-}
-
-function StarBar({ stars, count, total, percentage }) {
-  return (
-    <div className={styles.starBar}>
-      <div className={styles.starBarLeft}>
-        {renderStars(stars, "sm")}
-        <span className={styles.starBarCount}>{count} reviews</span>
-      </div>
-      <div className={styles.starBarProgress}>
-        <div
-          className={styles.starBarFill}
-          style={{ width: `${percentage}%` }}
-          role="progressbar"
-          aria-valuenow={percentage}
-          aria-valuemin={0}
-          aria-valuemax={100}
-        />
-      </div>
-    </div>
-  );
-}
-
-function FilterChips({ activeFilter, setActiveFilter, filters }) {
-  return (
-    <div className={styles.filterChips} role="tablist" aria-label="Filter reviews by category">
-      {filters.map((filter) => (
-        <button
-          key={filter}
-          role="tab"
-          aria-selected={activeFilter === filter}
-          onClick={() => setActiveFilter(filter)}
-          className={`${styles.filterChip} ${activeFilter === filter ? styles.active : ""}`}
-        >
-          {filter}
-        </button>
-      ))}
-    </div>
-  );
-}
-
-function EmptyState({ message = "No reviews found for this category." }) {
-  return (
-    <div className={styles.emptyState}>
-      <Sparkles className={styles.emptyIcon} aria-hidden="true" />
-      <p className={styles.emptyText}>{message}</p>
-    </div>
-  );
-}
-
-function LoadingState() {
-  return (
-    <div className={styles.grid}>
-      {[1, 2, 3, 4, 5, 6].map((n) => (
-        <div key={n} className={`${styles.reviewCard} ${styles.skeleton}`} />
-      ))}
-    </div>
-  );
-}
-
-function WriteReviewModal({ open, onClose, onSubmit, userReviews, loading }) {
-  const navigate = useNavigate();
-  const { user } = useAuthStore();
-
+function WriteReviewModal({ open, onClose, onSubmit, loading }) {
   const {
     register,
     handleSubmit,
@@ -229,7 +30,6 @@ function WriteReviewModal({ open, onClose, onSubmit, userReviews, loading }) {
 
   const selectedRating = watch("rating");
   const isEditing = watch("editing");
-  const editingId = watch("editingId");
 
   const onCloseHandler = () => {
     reset({
@@ -247,7 +47,7 @@ function WriteReviewModal({ open, onClose, onSubmit, userReviews, loading }) {
     try {
       await onSubmit(data);
       onCloseHandler();
-    } catch (err) {
+    } catch {
       // Error handled in onSubmit
     }
   };
@@ -385,8 +185,6 @@ function WriteReviewModal({ open, onClose, onSubmit, userReviews, loading }) {
 
 // ---------- page ----------
 export function FeedbackPage() {
-  const navigate = useNavigate();
-  const { user: authUser, isAuthenticated } = useAuthStore();
   const [reviews, setReviews] = useState([]);
   const [stats, setStats] = useState({
     averageRating: 0,
@@ -394,8 +192,6 @@ export function FeedbackPage() {
     distribution: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
   });
   const [loading, setLoading] = useState(true);
-  const [statsLoading, setStatsLoading] = useState(true);
-  const [error, setError] = useState("");
   const [activeFilter, setActiveFilter] = useState("All");
   const [sortBy, setSortBy] = useState("newest");
   const [page, setPage] = useState(1);
@@ -403,21 +199,8 @@ export function FeedbackPage() {
   const [writeModalOpen, setWriteModalOpen] = useState(false);
   const [editingReview, setEditingReview] = useState(null);
   const [submitting, setSubmitting] = useState(false);
-  const [deletingId, setDeletingId] = useState(null);
-
-  const filterCategories = [
-    "All",
-    "Curated Trips",
-    "Adventure & Outdoors",
-    "Festivals & Celebrations",
-    "Networking & Learning Meetups",
-    "Social Gatherings & Parties",
-    "Customer Support",
-  ];
-
   // Fetch stats
   const fetchStats = useCallback(async () => {
-    setStatsLoading(true);
     try {
       const res = await apiFeedback.get("/stats");
       if (res.data.success) {
@@ -425,15 +208,12 @@ export function FeedbackPage() {
       }
     } catch (err) {
       console.error("Failed to fetch stats:", err);
-    } finally {
-      setStatsLoading(false);
     }
   }, []);
 
   // Fetch reviews
   const fetchReviews = useCallback(async () => {
     setLoading(true);
-    setError("");
     try {
       const params = new URLSearchParams({
         page,
@@ -447,7 +227,6 @@ export function FeedbackPage() {
         setTotalPages(res.data.pagination?.pages || 1);
       }
     } catch (err) {
-      setError(err.response?.data?.message || "Failed to load reviews");
       console.error("Failed to fetch reviews:", err);
     } finally {
       setLoading(false);
@@ -481,37 +260,6 @@ export function FeedbackPage() {
       setSubmitting(false);
     }
   };
-
-  const handleEdit = (review) => {
-    setEditingReview(review);
-    setWriteModalOpen(true);
-  };
-
-  const handleDelete = async (review) => {
-    if (!window.confirm("Are you sure you want to delete this review?")) return;
-    setDeletingId(review._id);
-    try {
-      await apiFeedback.delete(`/${review._id}`);
-      toast.success("Review deleted successfully");
-      fetchReviews();
-      fetchStats();
-    } catch (err) {
-      toast.error(err.response?.data?.message || "Failed to delete review");
-    } finally {
-      setDeletingId(null);
-    }
-  };
-
-  // Pre-fill form when editing
-  useEffect(() => {
-    // This would need to be handled via the form's reset or defaultValues
-    // For simplicity, we'll use the editingReview state in the modal
-  }, [editingReview]);
-
-  const filteredReviews = reviews.filter((r) => {
-    if (activeFilter === "All") return true;
-    return r.category === activeFilter;
-  });
 
   return (
     <>
@@ -557,7 +305,6 @@ export function FeedbackPage() {
 
                 <div className="flex w-full max-w-[400px] flex-col gap-2" role="img" aria-label="Star rating distribution">
                   {[5, 4, 3, 2, 1].map((star) => {
-                    const count = (stats?.distribution?.[star] || 0);
                     const percentage = stats.totalReviews > 0 ? ((stats.distribution?.[star] || 0) / stats.totalReviews) * 100 : 0;
                     return (
                       <div

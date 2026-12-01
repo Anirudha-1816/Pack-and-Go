@@ -17,7 +17,7 @@ userRouter.post(
   '/create',
   otpRateLimiter,
   validateRequest(userRegisterSchema),
-//   requireVerifiedEmail,
+  requireVerifiedEmail,
   createUser
 );
 userRouter.post('/login',loginRateLimiter,loginUser)

@@ -9,7 +9,7 @@ import cookieParser from 'cookie-parser'
 import userRouter from './routes/usersRoute.js'
 import componentRouter from './routes/components/componentsRoutes.js'
 import feedbackRouter from './routes/components/feedbackRoutes.js'
-import verificationRoutes from './routes/verifications/optVerificationRoute.js'
+import verificationRoutes from './routes/verifications/otpVerificationRoutes.js'
 import contactRouter from './routes/contactRoutes.js'
 import bookingRouter from './routes/components/bookings/bookingsRoutes.js'
 import tripRouter from './routes/trips/trips.js'
@@ -80,11 +80,9 @@ app.use('/booking',bookingRouter)
 app.use('/admin',adminRouter)
 app.use('/admin/operator-trips', adminOperatorTripRouter)
 app.use('/api/payments',paymentRouter)
-app.use('/operator',operatorsRouter)
-// Operator-created trips live under /operator/trips. This must be mounted
-// AFTER operatorsRouter (which also defines /trips) so the create/list
-// routes are reachable.
+// Mount the more specific operator trip routes before the general operator API.
 app.use('/operator/trips', operatorTripRouter)
+app.use('/operator',operatorsRouter)
 
 app.use(errorMiddleWare)
 

@@ -38,8 +38,6 @@ const formatTier = (tier) => {
 };
 
 // Safe defaults for backward compatibility with old trips
-const getPickupDropType = (trip) => trip.pickupDropType ?? "group";
-const getMeetupPoint = (trip) => trip.meetupPoint ?? "";
 const getMaxTravelers = (trip) => trip.maxTravelers ?? 20;
 const getRoadmap = (trip) => trip.roadmap ?? [];
 
@@ -221,8 +219,6 @@ export default function TripDetails() {
 
   // ----- Values we show -----
   const nights = trip.duration - 1;
-  const pickupDropType = getPickupDropType(trip);
-  const meetupPoint = getMeetupPoint(trip);
   const maxTravelers = getMaxTravelers(trip);
   const roadmap = getRoadmap(trip);
   const totalDays = roadmap.reduce((sum, stop) => sum + (stop.days || 0), 0);

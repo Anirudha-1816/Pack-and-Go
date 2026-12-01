@@ -2,6 +2,7 @@ import bcrypt from 'bcrypt'
 import User from "../../models/users/usersModel.js";
 import statusCode from '../../utils/statusCodes.js';
 import jwt from 'jsonwebtoken';
+import { createAuthSession, revokeAuthSession } from '../../utils/sessions/authSession.js';
 
 export const loginAdmin = async (req, res, next) => {
   try {
@@ -47,8 +48,10 @@ export const loginAdmin = async (req, res, next) => {
         return next(error)
     } 
 
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const sessionId = await createAuthSession(req, user._id, "admin", expiresAt);
     const token = jwt.sign(
-      { userId: user._id, role: user.role },
+      { userId: user._id, role: user.role, sessionId },
       process.env.JWT_SECRET,
       { expiresIn: "1d" } // shorter than a normal user
     );
@@ -59,8 +62,9 @@ export const loginAdmin = async (req, res, next) => {
       httpOnly: true,
       secure: isProduction,
       sameSite: isProduction ? "none" : "lax",
+      path: "/",
       maxAge: cookieMaxAge,
-      expires: new Date(Date.now() + cookieMaxAge),
+      expires: expiresAt,
     });
 
     const { password: _, ...userData } = user.toObject();
@@ -81,6 +85,7 @@ export const approveOperators = async (req,res,next) => {
 } 
 export const logoutAdmin = async (req, res, next) => {
   try {
+    await revokeAuthSession(req.user);
     const isProduction = process.env.NODE_ENV === "production";
     res.clearCookie("token", {
       httpOnly: true,

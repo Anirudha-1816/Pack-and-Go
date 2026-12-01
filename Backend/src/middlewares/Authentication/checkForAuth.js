@@ -1,46 +1,58 @@
 import jwt from 'jsonwebtoken'
 import statusCode from '../../utils/statusCodes.js';
+import Session from '../../models/sessions/sessionModel.js';
 
-const checkForAuth = async (req,res,next) => {
+const unauthorized = (message = "Please login first.") => {
+  const error = new Error(message);
+  error.status = statusCode.UNAUTHORIZED;
+  error.extraDetails = "Please Login First";
+  return error;
+};
 
-    try {
-        
-        const token = req.cookies.token;
-        
-        if(!token){
-            const error = new Error('Invalid User')
-            error.status = statusCode.UNAUTHORIZED
-            error.extraDetails = 'Please Login First'
+const checkForAuth = async (req, res, next) => {
+  try {
+    const token = req.cookies?.token;
+    if (!token) return next(unauthorized("Invalid User"));
 
-            return next(error)
-
-        }
-        const decoded = jwt.verify(token,process.env.JWT_SECRET)
-
-        // console.log(' check decoded :- ',  decoded)
-
-        req.user =decoded
-
-        next()
-
-    } catch (err) {
-        // jwt.verify throws these for expired or invalid tokens. Return 401, not 500.
-        if (
-            err.name === "TokenExpiredError" ||
-            err.name === "JsonWebTokenError" ||
-            err.name === "NotBeforeError"
-        ) {
-            err.status = statusCode.UNAUTHORIZED
-            err.message =
-                err.name === "TokenExpiredError"
-                    ? "Session expired. Please login again."
-                    : "Invalid session. Please login again."
-            err.extraDetails = "Please Login First"
-        }
-
-        next(err)
+    const decoded = jwt.verify(token, process.env.JWT_SECRET);
+    const role = decoded.role || "user";
+    if (!decoded.userId || !decoded.sessionId || !["user", "admin", "operator"].includes(role)) {
+      return next(unauthorized("Invalid session. Please login again."));
     }
-    
+
+    const roleFilter = role === "user"
+      ? { $or: [{ role: "user" }, { role: { $exists: false } }] }
+      : { role };
+    const session = await Session.findOne({
+      user: decoded.userId,
+      ...roleFilter,
+      sessionId: decoded.sessionId,
+      isRevoked: false,
+      expiresAt: { $gt: new Date() },
+    }).select("_id");
+
+    if (!session) {
+      return next(unauthorized("Session expired or revoked. Please login again."));
+    }
+
+    req.user = { ...decoded, role };
+    return next();
+  } catch (err) {
+    if (
+      err.name === "TokenExpiredError" ||
+      err.name === "JsonWebTokenError" ||
+      err.name === "NotBeforeError"
+    ) {
+      err.status = statusCode.UNAUTHORIZED;
+      err.message =
+        err.name === "TokenExpiredError"
+          ? "Session expired. Please login again."
+          : "Invalid session. Please login again.";
+      err.extraDetails = "Please Login First";
+    }
+
+    return next(err);
+  }
 }
 
 export default checkForAuth

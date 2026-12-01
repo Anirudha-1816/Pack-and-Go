@@ -57,7 +57,7 @@ export default function AddEventModal({ open, onClose }) {
   const chooseCategory = (category) => {
     onClose();
     const route = CATEGORY_ROUTES[category.slug] || "/operator/add-package";
-    navigate(route);
+    navigate(route, { state: { category: category.slug } });
   };
 
   return (

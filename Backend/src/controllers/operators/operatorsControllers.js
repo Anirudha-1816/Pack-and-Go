@@ -8,21 +8,11 @@ import Booking from "../../models/Bookings/bookingModel.js";
 import cloudinary from "../../configs/cloudinary.js";
 import { uploadMedia } from "../../services/cloudinaryService.js";
 import statusCode from "../../utils/statusCodes.js";
-
-// Reuse the same JSON parsing and validation logic from tripController
-const badRequest = (message) => {
-  const error = new Error(message);
-  error.status = statusCode.BAD_REQUEST;
-  return error;
-};
-
-const parseJson = (value, name) => {
-  try {
-    return JSON.parse(value);
-  } catch {
-    throw badRequest(`${name} is missing or not valid.`);
-  }
-};
+import {
+  createAuthSession,
+  revokeAuthSession,
+  revokePrincipalSessions,
+} from "../../utils/sessions/authSession.js";
 
 export const createOperators = async (req, res, next) => {
   let uploadedImage;
@@ -134,8 +124,15 @@ export const loginOperators = async (req, res, next) => {
       });
     }
 
+    const expiresAt = new Date(Date.now() + 2 * 24 * 60 * 60 * 1000);
+    const sessionId = await createAuthSession(
+      req,
+      operator._id,
+      "operator",
+      expiresAt
+    );
     const token = jwt.sign(
-      { userId: operator._id, role: "operator" },
+      { userId: operator._id, role: "operator", sessionId },
       process.env.JWT_SECRET,
       { expiresIn: "2d" }
     );
@@ -148,7 +145,7 @@ export const loginOperators = async (req, res, next) => {
       sameSite: isProduction ? "none" : "lax",
       path: "/", // Ensure cookie is available on all paths
       maxAge: cookieMaxAge,
-      expires: new Date(Date.now() + cookieMaxAge),
+      expires: expiresAt,
     });
 
     const { password: _, ...operatorData } = operator.toObject();
@@ -217,6 +214,10 @@ export const updateOperatorRequestStatus = async (req, res, next) => {
       const error = new Error("Operator not found.");
       error.status = statusCode.NOT_FOUND;
       return next(error);
+    }
+
+    if (status !== "approved") {
+      await revokePrincipalSessions(operator._id, "operator");
     }
 
     return res.status(statusCode.OK).json({
@@ -303,95 +304,9 @@ export const getOperatorBookings = async (req, res, next) => {
   }
 };
 
-export const createOperatorTrip = async (req, res, next) => {
-  let images = [];
-
-  try {
-    // 1. Wait for both images to finish uploading
-    const results = await Promise.allSettled([req.uploads.banner, req.uploads.thumbnail]);
-    const [banner, thumbnail] = results.map((r) => (r.status === "fulfilled" ? r.value : undefined));
-    images = [banner, thumbnail].filter(Boolean);
-
-    // 2. Check the images
-    if (req.uploadError) throw badRequest(req.uploadError);
-    if (results.some((r) => r.status === "rejected")) {
-      throw new Error("Image upload failed. Please try again.");
-    }
-    if (!banner || !thumbnail) {
-      throw badRequest("Banner image and small image are both required.");
-    }
-
-    // 3. Get operator ID from auth
-    const operatorId = req.user?.userId;
-    if (!operatorId) {
-      throw badRequest("Operator not authorized");
-    }
-
-    // The operator's own trips are looked up by `guide: operator.name`
-    // (see getOperatorTrips), so the guide must be the operator's name.
-    const operator = await Operator.findById(operatorId);
-    if (!operator) {
-      throw badRequest("Operator not authorized");
-    }
-
-    // 4. Take only the fields we expect
-    const {
-      from, to, date,
-      pickupTime, pickupLocation, dropTime, dropLocation,
-      duration, pricePerHead,
-      tripType, stays, travel, termsType, customTerms,
-    } = req.body;
-
-    // The form may send a guide name; fall back to the operator's own name so
-    // the trip is always attributable to, and discoverable by, this operator.
-    const guide = (typeof req.body.guide === "string" && req.body.guide.trim()) || operator.name;
-
-    // 4b. "meals" and "roadmap" arrive as JSON strings inside the FormData.
-    //     They are optional at parse time; the model still enforces its own
-    //     requirements (meals defaults to [], roadmap needs at least one stop).
-    const meals = req.body.meals ? parseJson(req.body.meals, "meals") : [];
-    const roadmap = req.body.roadmap ? parseJson(req.body.roadmap, "roadmap") : [];
-
-    // 5. Save the trip with operator reference and pending status
-    const trip = await Trip.create({
-      from, to, guide, date,
-      pickupTime, pickupLocation, dropTime, dropLocation,
-      duration, pricePerHead,
-      tripType, stays, travel, termsType, customTerms,
-      meals,
-      roadmap,
-      banner,
-      thumbnail,
-      operator: operatorId,
-      status: "pending", // operator-created trips need admin approval
-    });
-
-    return res.status(statusCode.CREATED).json({
-      success: true,
-      message: "Trip submitted for approval.",
-      data: trip,
-    });
-  } catch (err) {
-    // Saving failed, so remove the images we already uploaded
-    await Promise.all(images.map((img) => cloudinary.uploader.destroy(img.publicId))).catch(() => {});
-
-    // Turn common database errors into clear 400 messages
-    if (err.name === "ValidationError") {
-      err.status = statusCode.BAD_REQUEST;
-      err.message = Object.values(err.errors)[0].message;
-    }
-    if (err.code === 11000) {
-      err.status = statusCode.BAD_REQUEST;
-      err.message = "Trip identifier already exists. Please try again.";
-    }
-
-    return next(err);
-  }
-};
-
-// Old createOperatorTrip removed - now handled by dedicated operatorTripController
 export const logoutOperator = async (req, res, next) => {
   try {
+    await revokeAuthSession(req.user);
     const isProduction = process.env.NODE_ENV === "production";
     // Clear the token cookie with SAME attributes as login
     res.clearCookie("token", {
