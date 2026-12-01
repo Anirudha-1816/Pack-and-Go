@@ -57,25 +57,10 @@ export default function App() {
           element={<OperatorDashboard />}
         />
 
-        <Route
-          path="/operator/add-package"
-          element={<OperatorAddPackage />}
-        />
-
-        <Route
-          path="/operator/add-festival"
-          element={<FestivalsForm />}
-        />
-
-        <Route
-          path="/operator/add-adventure"
-          element={<AdventureForm />}
-        />
-
-        <Route
-          path="/operator/add-social"
-          element={<SocialEventsForm />}
-        />
+        <Route path="/operator/add-package" element={<OperatorAddPackage />} />
+        <Route path="/operator/add-festival" element={<FestivalsForm />} />
+        <Route path="/operator/add-adventure" element={<AdventureForm />} />
+        <Route path="/operator/add-social" element={<SocialEventsForm />} />
       </Route>
 
       <Route path="*" element={<NotFound />} />

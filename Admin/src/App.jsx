@@ -10,6 +10,7 @@ import { Toaster } from "react-hot-toast";
 import AuthLoading from "./utils/AuthLoading";
 import AdminSettings from "./components/Sections/AdminSettings";
 import AddAdmin from "./components/Sections/AddAdmin";
+import AdminLayout from "./components/admin/AdminLayout";
 
 // Lazy-loaded pages and components
 const AdminLogin = lazy(() => import("./pages/Auth/AdminLogin"));
@@ -80,52 +81,18 @@ const App = () => {
 
           {/* Protected admin routes */}
           <Route element={<ProtectedRoutes />}>
-            <Route path="/admin" element={<AdminDashboard />} />
-
-            <Route
-              path="/admin/add-package"
-              element={<AddPackage />}
-            />
-
-            <Route
-              path="/admin/settings"
-              element={<AdminSettings />}
-            />
-
-            <Route
-              path="/admin/add-admin"
-              element={<AddAdmin />}
-            />
-
-            <Route
-              path="/admin-managePackages"
-              element={<ManagePackages />}
-            />
-
-            <Route
-              path="/admin/bookings"
-              element={<AdminBookings />}
-            />
-
-            <Route
-              path="/admin/operator-requests"
-              element={<OperatorRequests />}
-            />
-
-            <Route
-              path="/admin/operator-trips"
-              element={<OperatorTrips />}
-            />
-
-            <Route
-              path="/admin/content-management"
-              element={<ContentManagement />}
-            />
-
-            <Route
-              path="/admin/feedback"
-              element={<Feedback />}
-            />
+            <Route element={<AdminLayout />}>
+              <Route path="/admin" element={<AdminDashboard />} />
+              <Route path="/admin/add-package" element={<AddPackage />} />
+              <Route path="/admin/settings" element={<AdminSettings />} />
+              <Route path="/admin/add-admin" element={<AddAdmin />} />
+              <Route path="/admin-managePackages" element={<ManagePackages />} />
+              <Route path="/admin/bookings" element={<AdminBookings />} />
+              <Route path="/admin/operator-requests" element={<OperatorRequests />} />
+              <Route path="/admin/operator-trips" element={<OperatorTrips />} />
+              <Route path="/admin/content-management" element={<ContentManagement />} />
+              <Route path="/admin/feedback" element={<Feedback />} />
+            </Route>
           </Route>
 
           {/* 404 */}

@@ -2,7 +2,6 @@
 
 import { useEffect, useState } from "react";
 import baseApi from "../../api/baseApi";
-import AdminSideNav from "../Dashboard/components/AdminSideNav";
 import styles from './AdminBookings.module.css'
 const statusTabs = ["All", "Pending", "Confirmed", "Cancelled"];
 
@@ -135,14 +134,7 @@ const formatBooking = (booking) => {
   });
 
   return (
-    <div className={styles.page}>
-      {/* NEW: sidebar slot */}
-      <aside className={styles.sidebar}>
-        <AdminSideNav />
-      </aside>
-
-      {/* NEW: everything else lives inside content */}
-      <main className={styles.content}>
+    <div className={styles.content}>
         {/* ---------- Header ---------- */}
         <div className={styles.header}>
           <div>
@@ -287,8 +279,6 @@ const formatBooking = (booking) => {
             )}
           </div>
         </div>
-      </main>
-
       {/* ---------- Details pop-up ---------- */}
       {selected && (
         <div className={styles.overlay} onClick={() => setSelectedId(null)}>

@@ -178,7 +178,7 @@ export default function CheckoutModal({ trip, user, onClose, checkoutReturn }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#102c25]/70 p-3 backdrop-blur-sm sm:p-6"
+      className="customer-modal-overlay fixed inset-0 z-[100] flex items-center justify-center bg-[#102c25]/70 p-3 backdrop-blur-sm sm:p-6"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget && !busy) onClose();
       }}
@@ -187,7 +187,7 @@ export default function CheckoutModal({ trip, user, onClose, checkoutReturn }) {
         role="dialog"
         aria-modal="true"
         aria-labelledby="checkout-title"
-        className="relative max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white text-[#173c32] shadow-2xl"
+        className="customer-modal-panel relative max-h-[94vh] w-full max-w-4xl overflow-y-auto rounded-2xl bg-white text-[#173c32] shadow-2xl"
       >
         <header className="sticky top-0 z-10 flex items-center justify-between border-b border-emerald-100 bg-white/95 px-5 py-4 backdrop-blur sm:px-7">
           <div>

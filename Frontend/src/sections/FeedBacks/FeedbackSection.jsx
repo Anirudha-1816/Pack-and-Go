@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import FeedbackStage from "./FeedbackComponents/FeedbackStage";
 import { getFeedbackTrips } from "./services/feedbackService";
+import useReducedMotion from "../../Components/Animations/useReducedMotion";
 import "./FeedbackSectionModule.css";
 
 const AUTO_SLIDE_MS = 12000; // how long one trip stays before the next trip comes
@@ -44,6 +45,7 @@ export default function FeedbackSection({ onAddFeedback, onSeeAll, onTripClick }
   const [dragOffset, setDragOffset] = useState(0);
   const [isDragging, setIsDragging] = useState(false);
   const dragStartX = useRef(0);
+  const reducedMotion = useReducedMotion();
 
   const maxSlots = useMaxReviewSlots();
 
@@ -72,6 +74,11 @@ export default function FeedbackSection({ onAddFeedback, onSeeAll, onTripClick }
     if (isSwitching || trips.length < 2 || nextIndex === currentIndex) return;
 
     setDirection(nextDirection);
+    if (reducedMotion) {
+      setCurrentIndex(nextIndex);
+      return;
+    }
+
     setIsSwitching(true);
 
     switchTimer.current = setTimeout(() => {
@@ -190,6 +197,7 @@ export default function FeedbackSection({ onAddFeedback, onSeeAll, onTripClick }
               maxSlots={maxSlots}
               direction={direction}
               isLeaving={isSwitching}
+              reducedMotion={reducedMotion}
               onTripClick={onTripClick}
             />
           </div>
@@ -199,7 +207,7 @@ export default function FeedbackSection({ onAddFeedback, onSeeAll, onTripClick }
       {/* Bottom: the line is also the autoplay timer. When it fills up, the next trip comes. */}
       <footer className="fb-footer">
         <div className="fb-progress">
-          {hasManyTrips && !message && (
+          {hasManyTrips && !message && !reducedMotion && (
             <span
               key={currentIndex}
               className="fb-progress-fill"

@@ -8,7 +8,7 @@
   align-items: center;
   margin: 2rem auto 0;
   padding: 0 1rem;
-  height: 70vh;
+  min-height: calc(100svh - 6rem);
   font-family: "Plus Jakarta Sans", system-ui, sans-serif;
 }
 
@@ -19,7 +19,7 @@
   flex-direction: column;
   overflow: hidden;
   padding: 2.5rem 2rem;
-  height: 80vh;
+  min-height: 34rem;
   border-radius: 2rem;
   color: #fff;
   background: linear-gradient(145deg, #142b3b, #24566f);
@@ -98,7 +98,7 @@
   align-content: start;
   padding: 2rem;
   background: #fff;
-  height: 100%;
+  min-width: 0;
   border: 1px solid #e8e5de;
   border-radius: 2rem;
   box-shadow: 0 24px 60px rgba(20, 43, 59, 0.1);
@@ -180,8 +180,34 @@
 
 /* ---------- Breakpoints ---------- */
 @media (max-width: 900px) {
-  .page { grid-template-columns: 1fr; }
-  .intro { padding: 2rem 1.5rem; }
-  .info { padding-bottom: 3.5rem; }
+  .page {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+    margin: 0 auto;
+    padding: 1.5rem 1rem;
+  }
+
+  .intro {
+    min-height: 0;
+    padding: 2rem 1.5rem;
+  }
+
+  .info { padding: 1.5rem 0 0; }
   .form { padding: 1.5rem; }
+}
+
+@media (max-width: 480px) {
+  .intro,
+  .form {
+    padding: 1.25rem;
+    border-radius: 1.25rem;
+  }
+
+  .info li {
+    align-items: flex-start;
+  }
+
+  .info strong {
+    overflow-wrap: anywhere;
+  }
 }

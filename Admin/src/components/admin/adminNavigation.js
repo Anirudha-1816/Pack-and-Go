@@ -1,0 +1,27 @@
+import {
+  FaCalendarCheck,
+  FaClipboardList,
+  FaComments,
+  FaCog,
+  FaLayerGroup,
+  FaPlus,
+  FaSuitcaseRolling,
+  FaTachometerAlt,
+  FaUserPlus,
+  FaUsers,
+} from "react-icons/fa";
+
+const adminNavigation = [
+  { to: "/admin", label: "Dashboard", Icon: FaTachometerAlt, end: true },
+  { to: "/admin/add-package", label: "Add package", Icon: FaPlus },
+  { to: "/admin-managePackages", label: "Manage packages", Icon: FaSuitcaseRolling },
+  { to: "/admin/bookings", label: "Bookings", Icon: FaCalendarCheck },
+  { to: "/admin/operator-requests", label: "Operator requests", Icon: FaUsers },
+  { to: "/admin/operator-trips", label: "Operator trips", Icon: FaClipboardList },
+  { to: "/admin/content-management", label: "Content management", Icon: FaLayerGroup },
+  { to: "/admin/feedback", label: "Feedback", Icon: FaComments },
+  { to: "/admin/settings", label: "Settings", Icon: FaCog },
+  { to: "/admin/add-admin", label: "Add admin", Icon: FaUserPlus },
+];
+
+export default adminNavigation;

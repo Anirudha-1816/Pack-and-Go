@@ -104,11 +104,11 @@ function Modal({ title, onClose, children }) {
 
   return (
     <div
-      className="fixed inset-0 z-[100] flex items-center justify-center bg-[#0d202d]/65 p-4"
+      className="customer-modal-overlay fixed inset-0 z-[100] flex items-center justify-center bg-[#0d202d]/65 p-4"
       onClick={onClose}
     >
       <div
-        className="flex max-h-[88vh] w-full max-w-[560px] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
+        className="customer-modal-panel flex max-h-[88vh] w-full max-w-[560px] flex-col overflow-hidden rounded-3xl bg-white shadow-2xl"
         role="dialog"
         aria-modal="true"
         aria-label={title}

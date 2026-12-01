@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import apiComponents from "../../apis/apiComponents";
+import useReducedMotion from "../../Components/Animations/useReducedMotion";
 import styles from "./heroSlider.module.css";
 
 const API_URL = "/get-trips";
@@ -30,6 +31,7 @@ export default function HeroSlider() {
   const [slides, setSlides] = useState([]);
   const [active, setActive] = useState(0);
   const [paused, setPaused] = useState(false);
+  const reducedMotion = useReducedMotion();
 
   // Get trips from the API and convert them into slides
   useEffect(() => {
@@ -42,14 +44,14 @@ export default function HeroSlider() {
   // Automatically move to the next slide every 3 seconds.
   // Hovering does not affect autoplay; clicking toggles pause/resume.
   useEffect(() => {
-    if (slides.length === 0 || paused) return;
+    if (slides.length === 0 || paused || reducedMotion) return;
 
     const timer = setTimeout(() => {
       setActive((current) => (current + 1) % slides.length);
     }, 3000);
 
     return () => clearTimeout(timer);
-  }, [active, paused, slides.length]);
+  }, [active, paused, reducedMotion, slides.length]);
 
   // Render an empty hero while loading
   if (slides.length === 0) {

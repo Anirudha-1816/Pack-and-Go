@@ -371,12 +371,15 @@
 @media (max-width: 800px) {
   .hero {
     --nav-space: 7rem;
-    min-height: auto;
+    height: auto;
+    min-height: 100svh;
     padding-bottom: 3.5rem;
     align-items: flex-start;
   }
 
   .content {
+    height: auto;
+    min-height: 100svh;
     grid-template-columns: 1fr;
     gap: 2rem;
   }
@@ -466,5 +469,11 @@
 
   .liveDot {
     animation: none;
+  }
+
+  .map animate,
+  .map animateMotion,
+  .bus {
+    display: none;
   }
 }

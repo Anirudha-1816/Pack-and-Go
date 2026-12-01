@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import SessionsModal from "../Settings/components/SessionsModal";
 import "./SettingsPageModule.css";
@@ -373,7 +374,7 @@ export default function SettingsModal({ open, onClose }) {
 
  
 
-  return (
+  return createPortal((
     <>
       {/* clicking the dark area closes the pop-up */}
       <div className="sm-overlay" onClick={onClose}>
@@ -425,5 +426,5 @@ export default function SettingsModal({ open, onClose }) {
         onLogoutOthers={logoutOthers}
       />
     </>
-  );
+  ), document.body);
 }

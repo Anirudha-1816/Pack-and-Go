@@ -3,7 +3,6 @@ import { useForm } from "react-hook-form";
 import { Camera } from "lucide-react";
 import styles from "./AddAdmin.module.css";
 import toast from "react-hot-toast";
-import AdminSideNav from "../Dashboard/components/AdminSideNav";
 
 // ---------- Dropdown options ----------
 const roles = ["Super Admin", "Admin", "Moderator"];
@@ -55,14 +54,7 @@ export default function AddAdmin() {
   };
 
   return (
-    <div className={styles.page}>
-      {/* NEW: sidebar slot */}
-      <aside className={styles.sidebar}>
-        <AdminSideNav />
-      </aside>
-
-      {/* NEW: everything else lives inside content */}
-      <main className={styles.content}>
+    <div className={styles.content}>
         <h1 className={styles.title}>Add admin user</h1>
 
         <form className={styles.box} onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -200,7 +192,6 @@ export default function AddAdmin() {
             </div>
           </div>
         </form>
-      </main>
     </div>
   );
 }

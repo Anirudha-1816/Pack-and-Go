@@ -1,8 +1,9 @@
 import { lazy, Suspense } from "react";
-import { Routes, Route } from "react-router-dom";
+import { Routes, Route, useLocation } from "react-router-dom";
 
 import Navbar from "../Components/Navbar/Navbar";
 import Footer from "../Components/Footer/Footer";
+import Reveal from "../Components/Animations/Reveal";
 
 import NetworkStatus from "../Utils/NetworkStatus";
 import ProtectedRoutes from "./ProtectedRoute";
@@ -53,19 +54,22 @@ function Home() {
       <NetworkStatus />
       <Navbar />
       <Hero />
-      <AboutHero />
-      <CallToAction/>
-      <HeroSlider />
-      <FeedbackSection />
+      <Reveal><AboutHero /></Reveal>
+      <Reveal><CallToAction /></Reveal>
+      <Reveal><HeroSlider /></Reveal>
+      <Reveal><FeedbackSection /></Reveal>
       <Footer />
     </div>
   );
 }
 
 export default function AppRoutes() {
+  const location = useLocation();
+
   return (
     <Suspense fallback={<LoadingFallback />}>
-      <Routes>
+      <div key={location.pathname} className="customer-route-enter">
+      <Routes location={location}>
         {/* Public Routes */}
         <Route path="/" element={<Home />} />
         <Route path="/login" element={<AuthPage />} />
@@ -86,6 +90,7 @@ export default function AppRoutes() {
         {/* 404 Route */}
         <Route path="*" element={<NotFound />} />
       </Routes>
+      </div>
     </Suspense>
   );
 }

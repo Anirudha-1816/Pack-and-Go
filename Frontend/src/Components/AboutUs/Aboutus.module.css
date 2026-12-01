@@ -367,32 +367,33 @@
     padding-top: 110px;
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    :global(.landing-page) .heroText,
-    :global(.landing-page) .heroCards,
-    :global(.landing-page) .heroCards .heroCard {
-      animation: none;
-    }
-
-    .heroCard,
-    .card {
-      transition: none;
-    }
-  }
-
-  @keyframes landing-about-rise {
-    from { opacity: 0; transform: translateY(22px); }
-    to { opacity: 1; transform: translateY(0); }
-  }
-
-  @keyframes landing-about-card {
-    from { opacity: 0; transform: translateY(16px) scale(0.985); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
-  }
   .section,
   .story,
   .values,
   .cta {
     padding: 64px 0;
   }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :global(.landing-page) .heroText,
+  :global(.landing-page) .heroCards,
+  :global(.landing-page) .heroCards .heroCard {
+    animation: none;
+  }
+
+  .heroCard,
+  .card {
+    transition: none;
+  }
+}
+
+@keyframes landing-about-rise {
+  from { opacity: 0; transform: translateY(22px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes landing-about-card {
+  from { opacity: 0; transform: translateY(16px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }

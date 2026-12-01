@@ -7,7 +7,14 @@ const REVIEW_LEAVE_MS = 400; // time the old review needs to fade out
 
 // Shows ONE trip: the trip card in the middle and its reviews on the left and right.
 // The review cards keep changing, but they only show reviews of THIS trip.
-export default function FeedbackStage({ trip, maxSlots, direction, isLeaving, onTripClick }) {
+export default function FeedbackStage({
+  trip,
+  maxSlots,
+  direction,
+  isLeaving,
+  reducedMotion,
+  onTripClick,
+}) {
   const reviews = trip.reviews || [];
   const slotCount = Math.min(maxSlots, reviews.length); // how many review cards are on screen
 
@@ -23,7 +30,7 @@ export default function FeedbackStage({ trip, maxSlots, direction, isLeaving, on
 
   // Every few seconds: fade out one review card, then bring in the next review
   useEffect(() => {
-    if (reviews.length <= slotCount) return; // all reviews are already on screen
+    if (reducedMotion || reviews.length <= slotCount) return;
 
     let swapTimer;
 
@@ -47,7 +54,7 @@ export default function FeedbackStage({ trip, maxSlots, direction, isLeaving, on
       clearInterval(timer);
       clearTimeout(swapTimer);
     };
-  }, [reviews.length, slotCount]);
+  }, [reducedMotion, reviews.length, slotCount]);
 
   // Left column = even slots, right column = odd slots
   function renderColumn(side) {

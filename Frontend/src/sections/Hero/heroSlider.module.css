@@ -421,6 +421,13 @@
 @media (max-width: 768px) {
   .hero {
     --nav-space: 110px;
+    height: auto;
+    min-height: 100svh;
+  }
+
+  .content {
+    height: auto;
+    min-height: 100svh;
   }
 
   /* Dark at the bottom, so the photo shows at the top */

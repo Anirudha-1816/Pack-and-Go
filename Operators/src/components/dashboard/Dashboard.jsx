@@ -364,7 +364,6 @@ function Sidebar({
 
   return (
     <>
-      {/* Dark backdrop behind the sidebar on mobile */}
       {open && <div className={styles.backdrop} onClick={onClose} aria-hidden="true" />}
 
       <aside className={`${styles.sidebar} ${open ? styles.sidebarOpen : ""}`}>

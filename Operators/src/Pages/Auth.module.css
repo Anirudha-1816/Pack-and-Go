@@ -12,17 +12,13 @@
   background: var(--bg);
   color: var(--text);
   font-family: var(--font-body);
-  display: flex;
-  flex-direction: center;
-  align-items: center;
-  justify-content: center;
-  grid-template-columns: 1fr;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: auto 1fr;
 }
 
 @media (min-width: 1024px) {
   .page {
-    grid-template-columns: 1fr 1.1fr;
     grid-template-rows: 1fr;
   }
 }
@@ -153,6 +149,7 @@
 .rightPanel {
   display: flex;
   flex-direction: column;
+  min-width: 0;
   padding: 1rem 1rem;
 }
 
@@ -160,6 +157,7 @@
   .rightPanel {
     padding: 2.5rem 3rem;
     justify-content: center;
+    min-height: 100vh;
   }
 }
 

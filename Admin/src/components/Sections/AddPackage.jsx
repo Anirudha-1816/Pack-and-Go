@@ -3,7 +3,6 @@ import { useForm, useFieldArray } from "react-hook-form";
 import styles from "./AddPackage.module.css";
 import toast from "react-hot-toast";
 import { tripsBaseUrlApi } from "../../api/trips/tripsApi";
-import AdminSideNav from "../Dashboard/components/AdminSideNav";
 
 // ---------- Dropdown options (later you can load these from your API) ----------
 const cities = ["Jaipur", "Delhi", "Mumbai", "Goa", "Manali", "Leh", "Kerala", "Udaipur", "Varanasi", "Kashmir", "Spiti", "Meghalaya"];
@@ -181,14 +180,7 @@ export default function AddPackage() {
   };
 
   return (
-    <div className={styles.page}>
-      {/* NEW: sidebar slot */}
-      <aside className={styles.sidebar}>
-        <AdminSideNav />
-      </aside>
-
-      {/* NEW: everything else lives inside content */}
-      <main className={styles.content}>
+    <div className={styles.content}>
         <h1 className={styles.title}>Add package</h1>
 
         <form className={styles.box} onSubmit={handleSubmit(onSubmit)} noValidate>
@@ -489,7 +481,6 @@ export default function AddPackage() {
             </div>
           )}
         </form>
-      </main>
     </div>
   );
 }
