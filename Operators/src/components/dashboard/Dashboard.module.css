@@ -34,7 +34,7 @@
 
 @media (min-width: 1024px) {
   .content {
-    padding-left: 16rem; /* same as the sidebar width */
+    padding-left: 18rem;
   }
 }
 
@@ -57,19 +57,22 @@
 
 .sidebar {
   position: fixed;
-  inset: 0 auto 0 0;
+  inset: 1rem auto 1rem 1rem;
   z-index: 40;
   display: flex;
   flex-direction: column;
   width: 16rem;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  border-radius: 1.25rem;
+  box-shadow: 0 16px 40px color-mix(in srgb, var(--text) 14%, transparent);
   background: var(--surface);
-  border-right: 1px solid var(--border);
-  transform: translateX(-100%); /* hidden on mobile until opened */
+  transform: translateX(calc(-100% - 1rem));
   transition: transform 0.2s ease;
 }
 
 .sidebarOpen {
-  transform: none;
+  transform: translateX(0);
 }
 
 @media (min-width: 1024px) {
@@ -121,6 +124,7 @@
 
 .sidebarNav {
   flex: 1;
+  min-height: 0;
   display: flex;
   flex-direction: column;
   gap: 0.25rem;
