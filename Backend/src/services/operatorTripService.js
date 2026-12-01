@@ -54,6 +54,10 @@ export const approveOperatorTrip = async (operatorTripId) => {
     // 3. Build the public Trip data from the OperatorTrip
     // Only copy fields that the Trip model expects
     const publicTripData = {
+      title: operatorTrip.title,
+      description: operatorTrip.description,
+      destination: operatorTrip.destination,
+
       // Route
       from: operatorTrip.from,
       to: operatorTrip.to,

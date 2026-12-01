@@ -100,6 +100,10 @@ const needsPickupDrop = function () {
   return this.pickupDropType === "group";
 };
 
+const isCuratedTrip = function () {
+  return this.category === "curated-trips";
+};
+
 // An uploaded image (what your uploadMedia function returns)
 const imageSchema = new mongoose.Schema(
   {
@@ -229,12 +233,12 @@ const operatorTripSchema = new mongoose.Schema(
     // ----- Pricing in rupees -----
     pricePerHead: { type: Number, required: true, min: 1 },
 
-    tripType: { type: String, required: true, enum: TRIP_TYPES },
+    tripType: { type: String, required: isCuratedTrip, enum: TRIP_TYPES },
 
     // ----- Includes -----
     meals: { type: [{ type: String, enum: MEALS }], default: [] },
-    stays: { type: String, required: true, enum: TIERS },
-    travel: { type: String, required: true, enum: TIERS },
+    stays: { type: String, required: isCuratedTrip, enum: TIERS },
+    travel: { type: String, required: isCuratedTrip, enum: TIERS },
 
     // ----- Terms -----
     termsType: { type: String, enum: ["regular", "custom"], default: "regular" },

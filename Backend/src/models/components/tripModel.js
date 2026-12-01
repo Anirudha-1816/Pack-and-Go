@@ -18,6 +18,10 @@ const VALID_CATEGORIES = [
   "networking-meetups",
 ];
 
+const isCuratedTrip = function () {
+  return this.category === "curated-trips";
+};
+
 // An uploaded image (what your uploadMedia function returns)
 const imageSchema = new mongoose.Schema(
   {
@@ -65,6 +69,7 @@ const tripSchema = new mongoose.Schema(
     category: {
       type: String,
       required: [true, "Category is required."],
+      default: "curated-trips",
       enum: {
         values: VALID_CATEGORIES,
         message: "Invalid category",
@@ -79,6 +84,9 @@ const tripSchema = new mongoose.Schema(
 
     // City from operator's location (for events filtering)
     city: { type: String, trim: true },
+    title: { type: String, trim: true },
+    description: { type: String, trim: true },
+    destination: { type: String, trim: true },
 
     // ----- Images -----
     banner: { type: imageSchema, required: [true, "Banner image is required."] },
@@ -152,12 +160,12 @@ const tripSchema = new mongoose.Schema(
     // ----- Pricing in rupees -----
     pricePerHead: { type: Number, required: true, min: 1 },
 
-    tripType: { type: String, required: true, enum: TRIP_TYPES },
+    tripType: { type: String, required: isCuratedTrip, enum: TRIP_TYPES },
 
     // ----- Includes -----
     meals: { type: [{ type: String, enum: MEALS }], default: [] },
-    stays: { type: String, required: true, enum: TIERS },
-    travel: { type: String, required: true, enum: TIERS },
+    stays: { type: String, required: isCuratedTrip, enum: TIERS },
+    travel: { type: String, required: isCuratedTrip, enum: TIERS },
 
     // ----- Terms -----
     termsType: { type: String, enum: ["regular", "custom"], default: "regular" },

@@ -367,7 +367,20 @@ export default function SocialEventsForm() {
     }
 
     const payload = {
-      ...rest,
+      title: rest.title,
+      description: rest.description,
+      destination: location,
+      date: rest.date,
+      pickupDropType: rest.pickupDropType,
+      pickupTime: rest.pickupTime,
+      pickupLocation: rest.pickupLocation,
+      dropTime: rest.dropTime,
+      dropLocation: rest.dropLocation,
+      meetupPoint: rest.meetupPoint,
+      pricePerHead: rest.pricePerHead,
+      maxTravelers: rest.availableSeats,
+      termsType: rest.termsType,
+      customTerms: rest.customTerms,
       category:
         routerLocation.state?.category === "networking-meetups"
           ? "networking-meetups"
@@ -382,10 +395,9 @@ export default function SocialEventsForm() {
         foodAndDrinks: rest.foodAndDrinks,
         whatsIncluded: rest.whatsIncluded,
         specialInstructions: rest.specialInstructions,
+        startTime: rest.startTime,
+        endTime: rest.endTime,
       },
-      destination: location,
-      from: (location || "").trim(),
-      to: (location || "").trim(),
     };
 
     if (payload.termsType === "regular") delete payload.customTerms;

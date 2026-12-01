@@ -31,6 +31,17 @@ function InfoRow({ icon: Icon, children }) {
 export function EventCard({ event }) {
   const nights = Math.max(event.duration - 1, 0);
   const image = event.thumbnail?.url || event.banner?.url;
+  const eventType =
+    event.categoryDetails?.eventType ||
+    event.tripType ||
+    event.category?.replace(/-/g, " ") ||
+    "Event";
+  const eventTime = [
+    event.categoryDetails?.startTime,
+    event.categoryDetails?.endTime,
+  ]
+    .filter(Boolean)
+    .join(" - ");
 
   return (
     <article className="flex flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-shadow hover:shadow-md">
@@ -44,27 +55,33 @@ export function EventCard({ event }) {
           />
         )}
         <span className="absolute left-3 top-3 rounded-full bg-white/90 px-3 py-1 text-xs font-medium capitalize text-teal-700">
-          {event.tripType}
+          {eventType}
         </span>
       </div>
 
       <div className="flex flex-1 flex-col gap-4 p-5">
         <div>
           <h3 className="line-clamp-1 text-lg font-semibold text-slate-900">
-            {event.title}
+            {event.title || eventType}
           </h3>
-          <p className="mt-1 line-clamp-2 text-sm text-slate-500">
-            {event.description}
-          </p>
+          {event.description && (
+            <p className="mt-1 line-clamp-2 text-sm text-slate-500">
+              {event.description}
+            </p>
+          )}
         </div>
 
         <ul className="space-y-2 text-sm text-slate-600">
-          <InfoRow icon={MapPin}>{event.destination}</InfoRow>
+          <InfoRow icon={MapPin}>{event.destination || event.to}</InfoRow>
           <InfoRow icon={Calendar}>{formatDate(event.date)}</InfoRow>
-          <InfoRow icon={Clock}>
-            {event.duration} {event.duration === 1 ? "day" : "days"}, {nights}{" "}
-            {nights === 1 ? "night" : "nights"}
-          </InfoRow>
+          {eventTime ? (
+            <InfoRow icon={Clock}>{eventTime}</InfoRow>
+          ) : (
+            <InfoRow icon={Clock}>
+              {event.duration} {event.duration === 1 ? "day" : "days"}, {nights}{" "}
+              {nights === 1 ? "night" : "nights"}
+            </InfoRow>
+          )}
           <InfoRow icon={Users}>Up to {event.maxTravelers} travelers</InfoRow>
           {event.meals?.length > 0 && (
             <InfoRow icon={Utensils}>

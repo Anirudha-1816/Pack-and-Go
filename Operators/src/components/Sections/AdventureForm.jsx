@@ -301,7 +301,20 @@ export default function AdventureForm() {
     }
 
     const payload = {
-      ...rest,
+      title: rest.title,
+      description: rest.description,
+      destination: location,
+      date: rest.date,
+      pickupDropType: rest.pickupDropType,
+      pickupTime: rest.pickupTime,
+      pickupLocation: rest.pickupLocation,
+      dropTime: rest.dropTime,
+      dropLocation: rest.dropLocation,
+      meetupPoint: rest.meetupPoint,
+      pricePerHead: rest.pricePerHead,
+      maxTravelers: rest.availableSeats,
+      termsType: rest.termsType,
+      customTerms: rest.customTerms,
       category: "adventure-outdoors",
       categoryDetails: {
         activityType: rest.activityType,
@@ -316,10 +329,9 @@ export default function AdventureForm() {
         guideIncluded: rest.guideIncluded,
         whatsIncluded: rest.whatsIncluded,
         whatsExcluded: rest.whatsExcluded,
+        startTime: rest.startTime,
+        endTime: rest.endTime,
       },
-      destination: location,
-      from: (location || "").trim(),
-      to: (location || "").trim(),
     };
 
     if (payload.termsType === "regular") delete payload.customTerms;

@@ -221,6 +221,11 @@ export default function TripDetails() {
   const nights = trip.duration - 1;
   const maxTravelers = getMaxTravelers(trip);
   const roadmap = getRoadmap(trip);
+  const tripTypeLabel =
+    trip.tripType ||
+    trip.categoryDetails?.eventType ||
+    trip.categoryDetails?.activityType ||
+    "Event";
   const totalDays = roadmap.reduce((sum, stop) => sum + (stop.days || 0), 0);
 
   // Ask Cloudinary for a smaller copy of the banner so the page loads fast
@@ -276,7 +281,7 @@ export default function TripDetails() {
               {trip.duration} Days / {nights} Nights
             </span>
             <span className="rounded-full border border-white/40 bg-white/15 px-3 py-1 text-xs font-medium backdrop-blur-sm">
-              {trip.tripType}
+              {tripTypeLabel}
             </span>
           </div>
           <h1 className={`${headingFont} text-[clamp(1.9rem,4.5vw,3rem)] font-extrabold leading-none`}>
@@ -294,7 +299,7 @@ export default function TripDetails() {
             <Fact label="Duration">
               {trip.duration} Days / {nights} Nights
             </Fact>
-            <Fact label="Trip type">{trip.tripType}</Fact>
+            <Fact label={trip.tripType ? "Trip type" : "Event type"}>{tripTypeLabel}</Fact>
             <Fact label="Your guide">{trip.guide}</Fact>
             <Fact label="Max travelers">{maxTravelers}</Fact>
             <Fact label="Trip ID" className="col-span-2 lg:col-span-1">

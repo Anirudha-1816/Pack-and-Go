@@ -7,6 +7,7 @@ import {
   TIERS,
   TRIP_TYPES,
   PICKUP_DROP_TYPES,
+  TIME_REGEX,
   MIN_REJECTION_REASON_LENGTH,
 } from "../../constants/tripConstants.js";
 import { VALID_CATEGORIES } from "../../models/components/operatorTripModel.js";
@@ -31,8 +32,22 @@ const parseJson = (value, name) => {
 const validateCategoryDetails = (category, details, body) => {
   if (!details) return;
 
+  const validateEventTimes = () => {
+    const startTime = details.startTime || body.startTime;
+    const endTime = details.endTime || body.endTime;
+    if (!startTime || !TIME_REGEX.test(startTime)) {
+      throw badRequest("A valid event start time is required");
+    }
+    if (!endTime || !TIME_REGEX.test(endTime)) {
+      throw badRequest("A valid event end time is required");
+    }
+    details.startTime = startTime;
+    details.endTime = endTime;
+  };
+
   switch (category) {
     case "festivals-celebrations":
+      validateEventTimes();
       if (!details.eventType) throw badRequest("Event type is required for festivals");
       if (details.eventType === "Other" && !details.customEventType) {
         throw badRequest("Custom event type is required when 'Other' is selected");
@@ -44,6 +59,7 @@ const validateCategoryDetails = (category, details, body) => {
       break;
 
     case "adventure-outdoors":
+      validateEventTimes();
       if (!details.activityType) throw badRequest("Activity type is required for adventure");
       if (details.activityType === "Other" && !details.customActivityType) {
         throw badRequest("Custom activity type is required when 'Other' is selected");
@@ -57,6 +73,7 @@ const validateCategoryDetails = (category, details, body) => {
 
     case "social-gatherings":
     case "networking-meetups":
+      validateEventTimes();
       if (!details.eventType) throw badRequest("Event type is required for social events");
       if (details.eventType === "Other" && !details.customEventType) {
         throw badRequest("Custom event type is required when 'Other' is selected");
@@ -117,9 +134,9 @@ export const createOperatorTrip = async (req, res, next) => {
       dropTime,
       dropLocation,
       meetupPoint, // only for self drop & pickup
-      duration,
+      duration: submittedDuration,
       pricePerHead,
-      maxTravelers,
+      maxTravelers: submittedMaxTravelers,
       tripType,
       stays,
       travel,
@@ -128,6 +145,8 @@ export const createOperatorTrip = async (req, res, next) => {
       category, // New field
       categoryDetails, // New field - JSON string
     } = req.body;
+    const duration = category === "curated-trips" ? Number(submittedDuration) : 1;
+    const maxTravelers = Number(submittedMaxTravelers ?? req.body.availableSeats);
 
     // Operator form uses destination for both from and to
     const from = (destination || "").trim();
@@ -140,6 +159,13 @@ export const createOperatorTrip = async (req, res, next) => {
     const meals = req.body.meals ? parseJson(req.body.meals, "meals") : [];
     const roadmap = req.body.roadmap ? parseJson(req.body.roadmap, "roadmap") : [];
     const parsedCategoryDetails = categoryDetails ? parseJson(categoryDetails, "categoryDetails") : {};
+    if (
+      !parsedCategoryDetails ||
+      typeof parsedCategoryDetails !== "object" ||
+      Array.isArray(parsedCategoryDetails)
+    ) {
+      throw badRequest("categoryDetails must be a JSON object.");
+    }
 
     // 5. Validate required fields
     if (!title?.trim()) throw badRequest("Package title is required");

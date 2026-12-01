@@ -419,8 +419,27 @@ function OperatorTripCard({ trip, onClick, busyId }) {
 function DetailView({ trip, onClose, onApprove, onReject, onDelete, busyId }) {
   const isBusy = busyId === trip._id;
   const operator = trip.operator || {};
+  const eventDetails = trip.categoryDetails || {};
+  const eventType = eventDetails.eventType || eventDetails.activityType || trip.tripType || "Event";
   const totalDays = trip.roadmap?.reduce((sum, stop) => sum + (stop.days || 0), 0) || 0;
   const nights = Math.max(trip.duration - 1, 0);
+  const eventRows = [
+    ["Category", trip.category?.replace(/-/g, " ")],
+    ["Type", eventDetails.eventType || eventDetails.activityType],
+    ["Event time", [eventDetails.startTime, eventDetails.endTime].filter(Boolean).join(" - ")],
+    ["Activity duration", eventDetails.duration && `${eventDetails.duration} ${eventDetails.durationUnit || ""}`.trim()],
+    ["Difficulty", eventDetails.difficultyLevel],
+    ["Age group", eventDetails.ageGroup === "custom"
+      ? `${eventDetails.minimumAge}-${eventDetails.maximumAge}`
+      : eventDetails.ageGroup],
+    ["Atmosphere", eventDetails.atmosphere],
+    ["Dress code", eventDetails.dressCode],
+    ["Food & drinks", eventDetails.foodAndDrinks],
+    ["Guide included", eventDetails.guideIncluded],
+    ["Safety instructions", eventDetails.safetyInstructions],
+    ["What's included", eventDetails.whatsIncluded],
+    ["What's excluded", eventDetails.whatsExcluded],
+  ].filter(([, value]) => value);
 
   // Day labels for roadmap
   const dayLabel = (index) => {
@@ -508,7 +527,10 @@ function DetailView({ trip, onClose, onApprove, onReject, onDelete, busyId }) {
                 <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
                   <FactRow label="Start date" value={formatDate(trip.date)} />
                   <FactRow label="Duration" value={`${trip.duration} days / ${nights} nights`} />
-                  <FactRow label="Trip type" value={trip.tripType} />
+                  <FactRow
+                    label={trip.category === "curated-trips" ? "Trip type" : "Event type"}
+                    value={eventType}
+                  />
                   <FactRow label="Guide" value={trip.guide} />
                   <FactRow label="Max travelers" value={trip.maxTravelers} />
                   <FactRow label="Price per head" value={formatPrice(trip.pricePerHead)} />
@@ -516,6 +538,16 @@ function DetailView({ trip, onClose, onApprove, onReject, onDelete, busyId }) {
                   <FactRow label="Submitted" value={formatDate(trip.createdAt)} />
                 </div>
               </DetailSection>
+
+              {trip.category !== "curated-trips" && eventRows.length > 0 && (
+                <DetailSection title="Event details" icon={FaCalendar}>
+                  <div className="grid gap-3 sm:grid-cols-2">
+                    {eventRows.map(([label, value]) => (
+                      <FactRow key={label} label={label} value={value} />
+                    ))}
+                  </div>
+                </DetailSection>
+              )}
 
               {/* Pickup & Drop */}
               <DetailSection title="Pickup & Drop" icon={FaMapMarkerAlt}>

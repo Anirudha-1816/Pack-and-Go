@@ -284,16 +284,28 @@ export default function FestivalsForm() {
     }
 
     const payload = {
-      ...rest,
+      title: rest.title,
+      description: rest.description,
+      destination: location,
+      date: rest.date,
+      pickupDropType: rest.pickupDropType,
+      pickupTime: rest.pickupTime,
+      pickupLocation: rest.pickupLocation,
+      dropTime: rest.dropTime,
+      dropLocation: rest.dropLocation,
+      meetupPoint: rest.meetupPoint,
+      pricePerHead: rest.pricePerHead,
+      maxTravelers: rest.availableSeats,
+      termsType: rest.termsType,
+      customTerms: rest.customTerms,
       category: "festivals-celebrations",
       categoryDetails: {
         eventType: rest.eventType,
         dressCode: rest.dressCode,
         whatsIncluded: rest.whatsIncluded,
+        startTime: rest.startTime,
+        endTime: rest.endTime,
       },
-      destination: location,
-      from: (location || "").trim(),
-      to: (location || "").trim(),
     };
 
     if (payload.termsType === "regular") delete payload.customTerms;

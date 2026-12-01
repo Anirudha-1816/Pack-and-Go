@@ -12,7 +12,6 @@ import {
 
 
 const ADD_PAGE = "/admin/add-package";
-const editPage = (id) => `/admin/edit-package/${id}`;
 
 const DAY = 86400000;
 
@@ -222,9 +221,7 @@ function TripRow({ trip, busy, onToggle, onDelete }) {
       </Cell>
 
       <div className="flex flex-wrap gap-2 lg:justify-end">
-        <Link to={editPage(trip.id)} className={btnNormal}>
-          Update
-        </Link>
+        
 
         <button
           className={btnNormal}
