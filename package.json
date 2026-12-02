@@ -16,6 +16,7 @@
     "stageAll": "concurrently -n FRONTEND,BACKEND,ADMIN,OPERATORS \"npm run preview --prefix Frontend\" \"npm run preview --prefix Backend\" \"npm run preview --prefix Admin\" \"npm run preview --prefix Operators\""
   },
   "dependencies": {
+    "axios": "^1.21.1",
     "concurrently": "^10.0.6"
   }
 }

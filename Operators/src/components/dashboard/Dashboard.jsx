@@ -12,8 +12,6 @@ import {
   FaThLarge,
   FaClipboardList,
   FaPlusCircle,
-  FaEnvelope,
-  FaCommentDots,
   FaCog,
   FaBars,
   FaTimes,
@@ -47,8 +45,6 @@ const NAV_MAIN = [
 
 const NAV_MORE = [
   { id: "add", label: "Add Events", icon: FaPlusCircle },
-  { id: "messages", to: "/operator/messages", label: "Messages", icon: FaEnvelope },
-  { id: "feedbacks", to: "/operator/feedbacks", label: "Feedbacks", icon: FaCommentDots },
   { id: "settings", label: "Settings", icon: FaCog }, // CHANGED: removed `to`, it opens the popup now
 ];
 
@@ -218,7 +214,6 @@ function TripCard({ trip, travelers, onPassengers }) {
   const [pickupLabel, pickupValue] = pickupInfo(trip);
   const drop = dropInfo(trip);
   const isLive = LIVE_STATUSES.includes(trip.status);
-  const liveTripId = trip.approvedTrip?._id || trip.approvedTrip;
 
   const details = [
     ["Starts on", formatDate(trip.date)],
@@ -291,17 +286,6 @@ function TripCard({ trip, travelers, onPassengers }) {
             <button className={styles.btnSecondary} onClick={onPassengers}>
               Passenger list
             </button>
-
-            {liveTripId && (
-              <a
-                href={`/trip/${liveTripId}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={styles.btnSecondary}
-              >
-                View live trip
-              </a>
-            )}
           </div>
         )}
       </div>

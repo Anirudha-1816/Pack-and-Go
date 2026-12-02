@@ -37,15 +37,31 @@ const userSchema = new mongoose.Schema(
       type: String,
       required: [true, "Password is required"],
       minlength: [8, "Password must be at least 8 characters"],
-      maxlength: [30, "Password cannot exceed 30 characters"],
+      maxlength: [60, "Password cannot exceed 60 characters "],
     },
     role :{
       type : String ,
       enum: ['user', 'admin'],
       default : 'user',
-      
-
-
+    },
+    adminRole: {
+      type: String,
+      enum: ["Super Admin", "Admin", "Moderator", "Operator"],
+    },
+    phone: {
+      type: String,
+      trim: true,
+    },
+    permissions: {
+      bookings: { type: Boolean, default: false },
+      trips: { type: Boolean, default: false },
+      feedback: { type: Boolean, default: false },
+    },
+    adminStartDate: {
+      type: Date,
+    },
+    adminEndDate: {
+      type: Date,
     },
     terms:{
       type : Boolean,

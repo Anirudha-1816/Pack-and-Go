@@ -3,9 +3,11 @@ import { useForm } from "react-hook-form";
 import { Camera } from "lucide-react";
 import styles from "./AddAdmin.module.css";
 import toast from "react-hot-toast";
+// import adminApi from "../../api/adminApi";
+import axios from "axios";
 
 // ---------- Dropdown options ----------
-const roles = ["Super Admin", "Admin", "Moderator"];
+const roles = ["Super Admin", "Admin", "Operator"];
 
 // today's date for validation
 const today = new Date().toLocaleDateString("en-CA");
@@ -35,16 +37,30 @@ export default function AddAdmin() {
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   const onSubmit = async (data) => {
-    console.log("Form data:", data);
     setIsSubmitting(true);
     const toastId = toast.loading("Adding admin...");
 
     try {
-      // TODO: Add API call when backend is ready
-      await new Promise((resolve) => setTimeout(resolve, 1000));
+      const permissions = {
+        bookings: Boolean(data.permissions?.bookings),
+        trips: Boolean(data.permissions?.trips),
+        feedback: Boolean(data.permissions?.feedback),
+      };
+
+      await axios.post("http://localhost:8080/admin/create-admin", {
+        fullName: data.fullName.trim(),
+        email: data.email.trim(),
+        phone: data.phone.trim(),
+        password: data.password,
+        role: data.role,
+        permissions,
+        startDate: data.startDate,
+        endDate: data.endDate,
+      },
+   { withCredentials: true });
 
       toast.success("Admin added successfully", { id: toastId });
-      reset();
+      reset({ role: "Admin" });
     } catch (error) {
       console.error(error);
       toast.error(error.response?.data?.message || "Something went wrong.", { id: toastId });

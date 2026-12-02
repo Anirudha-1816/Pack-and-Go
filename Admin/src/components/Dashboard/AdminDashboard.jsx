@@ -8,7 +8,6 @@ import {
   FaArrowUp,
 } from "react-icons/fa";
 import styles from "./AdminDashboard.module.css";
-import useAuthStore from "../../store/authStore";
 import UpComingTrips from "./components/UpComingTrips";
 
 const kpis = [
@@ -40,8 +39,6 @@ const quickActions = [
 ];
 
 export default function AdminDashboard() {
-  const user = useAuthStore((state) => state.user);
-  const name = user?.fullName || user?.name || "Administrator";
 
   return (
     <div className={styles.dashboard}>
@@ -79,18 +76,6 @@ export default function AdminDashboard() {
           ))}
         </div>
       </section>
-
-      <section className={styles.profile} aria-label="Admin account">
-        <span className={styles.avatar} aria-hidden="true">
-          {name.trim().charAt(0).toUpperCase() || "A"}
-        </span>
-        <div>
-          <p>{name}</p>
-          <span>{user?.email || "Admin account"}</span>
-        </div>
-        <span className={styles.role}>Administrator</span>
-      </section>
-
       <UpComingTrips />
     </div>
   );

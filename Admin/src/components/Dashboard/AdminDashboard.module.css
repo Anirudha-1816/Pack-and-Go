@@ -35,6 +35,7 @@
   align-items: start;
   color: #243746;
   font-family: "Figtree", system-ui, sans-serif;
+
 }
 
 .shell {
@@ -423,7 +424,8 @@
   grid-area: workspace;
   flex: 1;
   min-height: 14rem;
-  padding: 1.25rem;
+  margin: 1.95rem;
+  padding: 1.95rem;
 }
 
 .workspaceHead h2 {

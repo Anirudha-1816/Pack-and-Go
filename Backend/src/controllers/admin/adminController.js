@@ -4,6 +4,108 @@ import statusCode from '../../utils/statusCodes.js';
 import jwt from 'jsonwebtoken';
 import { createAuthSession, revokeAuthSession } from '../../utils/sessions/authSession.js';
 
+export const createAdmin = async (req, res, next) => {
+  try {
+    const {
+      email,
+      fullName,
+      phone,
+      password,
+      role = "Admin",
+      permissions = {},
+      startDate,
+      endDate,
+    } = req.body ?? {};
+
+    if (
+      typeof email !== "string" ||
+      typeof fullName !== "string" ||
+      typeof password !== "string"
+    ) {
+      return next(Object.assign(new Error("Full name, email and password are required"), {
+        status: statusCode.BAD_REQUEST,
+      }));
+    }
+
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedName = fullName.trim();
+    const normalizedPhone = typeof phone === "string" ? phone.trim() : "";
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
+      return next(Object.assign(new Error("Enter a valid email address"), {
+        status: statusCode.BAD_REQUEST,
+      }));
+    }
+    if (normalizedName.length < 2 || normalizedName.length > 30) {
+      return next(Object.assign(new Error("Full name must be between 2 and 30 characters"), {
+        status: statusCode.BAD_REQUEST,
+      }));
+    }
+    // if (password.length < 8 || password.length > 30) {
+    //   return next(Object.assign(new Error("Password must be between 8 and 30 characters"), {
+    //     status: statusCode.BAD_REQUEST,
+    //   }));
+    // }
+    if (!["Super Admin", "Admin", "Moderator", "Operator"].includes(role)) {
+      return next(Object.assign(new Error("Select a valid admin role"), {
+        status: statusCode.BAD_REQUEST,
+      }));
+    }
+    if (!startDate || !endDate) {
+      return next(Object.assign(new Error("Start date and end date are required"), {
+        status: statusCode.BAD_REQUEST,
+      }));
+    }
+
+    const start = new Date(startDate);
+    const end = new Date(endDate);
+    if (Number.isNaN(start.getTime()) || Number.isNaN(end.getTime()) || end < start) {
+      return next(Object.assign(new Error("Enter valid start and end dates"), {
+        status: statusCode.BAD_REQUEST,
+      }));
+    }
+
+    const existingUser = await User.findOne({ email: normalizedEmail });
+    if (existingUser) {
+      const error = new Error("Email already exists");
+      error.status = statusCode.CONFLICT;
+      return next(error);
+    }
+
+    const hashedPassword = await bcrypt.hash(password, 10);
+    const admin = await User.create({
+      email: normalizedEmail,
+      fullName: normalizedName,
+      password: hashedPassword,
+      gender: "Other",
+      terms: true,
+      role: "admin",
+      adminRole: role,
+      phone: normalizedPhone,
+      permissions: {
+        bookings: Boolean(permissions.bookings),
+        trips: Boolean(permissions.trips),
+        feedback: Boolean(permissions.feedback),
+      },
+      adminStartDate: start,
+      adminEndDate: end,
+    });
+
+    const { password: _, ...adminData } = admin.toObject();
+    return res.status(statusCode.CREATED).json({
+      success: true,
+      message: "Admin created successfully",
+      data: adminData,
+    });
+  } catch (err) {
+    if (err.code === 11000) {
+      err.status = statusCode.CONFLICT;
+      err.message = "Email already exists";
+    }
+    return next(err);
+  }
+};
+
 export const loginAdmin = async (req, res, next) => {
   try {
     const { email, password } = req.body ?? {};
@@ -79,10 +181,7 @@ export const loginAdmin = async (req, res, next) => {
   }
 };
 
-export const approveOperators = async (req,res,next) => {
-
-  
-} 
+ 
 export const logoutAdmin = async (req, res, next) => {
   try {
     await revokeAuthSession(req.user);
