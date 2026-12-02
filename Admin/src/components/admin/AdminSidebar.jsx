@@ -6,10 +6,13 @@ import useAuthStore from "../../store/authStore";
 import adminNavigation from "./adminNavigation";
 import styles from "./AdminLayout.module.css";
 
-export default function AdminSidebar({ collapsed, id, onNavigate }) {
+export default function AdminSidebar({ id, onNavigate }) {
   const navigate = useNavigate();
   const logoutUser = useAuthStore((state) => state.logout);
+  const user = useAuthStore((state) => state.user);
   const [pendingTripsCount, setPendingTripsCount] = useState(0);
+  const displayName = user?.fullName || user?.name || "Administrator";
+  const initial = displayName.trim().charAt(0).toUpperCase() || "A";
 
   useEffect(() => {
     let active = true;
@@ -49,11 +52,8 @@ export default function AdminSidebar({ collapsed, id, onNavigate }) {
           onClick={onNavigate}
           aria-label="Pack and Go admin dashboard"
         >
-          <span className={styles.brandMark}>P</span>
-          <span className={styles.brandText}>
-            Pack<span>&</span>Go
-            <small>Admin</small>
-          </span>
+          <span className={styles.brandText}>Pack<span>&</span>Go</span>
+          <span className={styles.brandBadge}>Admin</span>
         </NavLink>
 
         <nav className={styles.navigation} aria-label="Admin navigation">
@@ -62,7 +62,7 @@ export default function AdminSidebar({ collapsed, id, onNavigate }) {
               key={to}
               to={to}
               end={end}
-              title={collapsed ? label : undefined}
+              title={label}
               onClick={onNavigate}
               className={({ isActive }) =>
                 `${styles.navLink}${isActive ? ` ${styles.navLinkActive}` : ""}`
@@ -80,7 +80,16 @@ export default function AdminSidebar({ collapsed, id, onNavigate }) {
         </nav>
 
         <div className={styles.sidebarFooter}>
-          <button type="button" className={styles.logoutButton} onClick={logout}>
+          <div className={styles.sidebarAccount}>
+            <span className={styles.sidebarAvatar} aria-hidden="true">
+              {user?.profileImage ? <img src={user.profileImage} alt="" /> : initial}
+            </span>
+            <span className={styles.sidebarUserDetails}>
+              <strong>{displayName}</strong>
+              <small>{user?.email || "Admin account"}</small>
+            </span>
+          </div>
+          <button type="button" className={styles.logoutButton} onClick={logout} title="Log out">
             <FaSignOutAlt className={styles.navIcon} aria-hidden="true" />
             <span className={styles.navLabel}>Log out</span>
           </button>
