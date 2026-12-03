@@ -7,15 +7,19 @@ import {
   getAllTrips,
   updateTripVisibility,
 } from "../../api/trips/tripsApi";
+import {
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 
 // ---------- Settings ----------
 
-
 const ADD_PAGE = "/admin/add-package";
-
+const TRIPS_QUERY_KEY = ["trips-get"];
 const DAY = 86400000;
 
-const money = (n) => `₹${Number(n || 0).toLocaleString("en-IN")}`;
+const money = (n) =>
+  `₹${Number(n || 0).toLocaleString("en-IN")}`;
 
 const formatDate = (date) =>
   new Date(date).toLocaleDateString("en-IN", {
@@ -26,7 +30,10 @@ const formatDate = (date) =>
 
 const small = (url, width) =>
   url?.includes("/upload/")
-    ? url.replace("/upload/", `/upload/w_${width},q_auto,f_auto/`)
+    ? url.replace(
+        "/upload/",
+        `/upload/w_${width},q_auto,f_auto/`
+      )
     : url;
 
 // ---------- Helpers ----------
@@ -109,10 +116,15 @@ function Badge({ className, children }) {
 
 function DeleteDialog({ busy, onCancel, onConfirm }) {
   useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && onCancel();
+    const onKey = (e) => {
+      if (e.key === "Escape") onCancel();
+    };
 
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+
+    return () => {
+      window.removeEventListener("keydown", onKey);
+    };
   }, [onCancel]);
 
   return (
@@ -127,13 +139,16 @@ function DeleteDialog({ busy, onCancel, onConfirm }) {
         className="w-full max-w-md rounded-2xl bg-white p-7 shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
-        <h2 id="delete-title" className="text-xl font-bold text-[#14211a]">
+        <h2
+          id="delete-title"
+          className="text-xl font-bold text-[#14211a]"
+        >
           Delete this package?
-        </h2>             
+        </h2>
 
-        
         <p className="mt-3 rounded-lg bg-[#fff1e3] px-3 py-2 text-sm text-[#7a3a00]">
-          This will soft delete the package. It will be hidden from all listings but not permanently removed.
+          This will soft delete the package. It will be hidden
+          from all listings but not permanently removed.
         </p>
 
         <div className="mt-6 flex justify-end gap-3">
@@ -161,13 +176,14 @@ function DeleteDialog({ busy, onCancel, onConfirm }) {
 function TripRow({ trip, busy, onToggle, onDelete }) {
   return (
     <div className="grid gap-4 rounded-2xl border border-[#e3e8de] bg-white p-4 lg:grid-cols-[2.6fr_1fr_0.8fr_1fr_1.1fr_260px] lg:items-center lg:rounded-none lg:border-0 lg:border-b lg:px-5 lg:py-4 lg:last:border-b-0">
-
       <div className="flex items-center gap-4">
         <div
           className="h-16 w-16 shrink-0 rounded-xl bg-[linear-gradient(135deg,#ff9d2e,#1b7a4b)] bg-cover bg-center"
           style={
             trip.image
-              ? { backgroundImage: `url(${small(trip.image, 160)})` }
+              ? {
+                  backgroundImage: `url(${small(trip.image, 160)})`,
+                }
               : undefined
           }
         />
@@ -176,9 +192,11 @@ function TripRow({ trip, busy, onToggle, onDelete }) {
           <p className="truncate font-semibold text-[#14211a]">
             {trip.title}
           </p>
+
           <p className="truncate text-sm text-[#55655b]">
             {trip.type}, guide {trip.guide}
           </p>
+
           <p className="truncate text-xs text-[#8a958d]">
             {trip.code}
           </p>
@@ -186,18 +204,25 @@ function TripRow({ trip, busy, onToggle, onDelete }) {
       </div>
 
       <Cell label="Start date">
-        <span className="text-sm">{formatDate(trip.date)}</span>
+        <span className="text-sm">
+          {formatDate(trip.date)}
+        </span>
       </Cell>
 
       <Cell label="Duration">
-        <span className="text-sm">{trip.duration} days</span>
+        <span className="text-sm">
+          {trip.duration} days
+        </span>
       </Cell>
 
       <Cell label="Price">
         <span className="font-semibold text-[#0f3d2a]">
           {money(trip.price)}
         </span>
-        <span className="text-xs text-[#7a877f]"> / person</span>
+
+        <span className="text-xs text-[#7a877f]">
+          {" "}/ person
+        </span>
       </Cell>
 
       <Cell label="Status">
@@ -221,12 +246,10 @@ function TripRow({ trip, busy, onToggle, onDelete }) {
       </Cell>
 
       <div className="flex flex-wrap gap-2 lg:justify-end">
-        
-
         <button
           className={btnNormal}
           onClick={() => onToggle(trip)}
-          disabled={busy}
+          disabled={busy || trip.deleted}
         >
           {trip.visible ? "Hide" : "Show"}
         </button>
@@ -234,17 +257,9 @@ function TripRow({ trip, busy, onToggle, onDelete }) {
         <button
           className={btnDanger}
           onClick={() => onDelete(trip)}
-          disabled={busy}
+          disabled={busy || trip.deleted}
         >
           Delete
-        </button>
-
-        <button
-          className={btnDanger}
-          onClick={() => onDelete(trip)}
-          disabled={busy}
-        >
-          Archive
         </button>
       </div>
     </div>
@@ -254,9 +269,7 @@ function TripRow({ trip, busy, onToggle, onDelete }) {
 // ---------- Main Page ----------
 
 export default function ManagePackages() {
-  const [trips, setTrips] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
 
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState("all");
@@ -265,28 +278,19 @@ export default function ManagePackages() {
   const [busyId, setBusyId] = useState(null);
   const [toDelete, setToDelete] = useState(null);
 
-  // 1. Load trips using the reusable API function
+  // 1. Fetch trips using TanStack Query
 
-  const loadTrips = async () => {
-    try {
-      setLoading(true);
-      setError("");
-
-      const data = await getAllTrips();
-
-      setTrips(data.map(formatTrip));
-    } catch (err) {
-      console.error(err);
-      setError("We could not load the packages. Please try again.");
-    } finally {
-      setLoading(false);
-    }
-  };
-  useEffect(() => {
-
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadTrips();
-  }, []);
+  const {
+    data: showTrips = [],
+    isLoading,
+    isError,
+    refetch,
+    error,
+  } = useQuery({
+    queryKey: TRIPS_QUERY_KEY,
+    queryFn: getAllTrips,
+    select: (data) => data.map(formatTrip),
+  });
 
   // 2. Show or hide a trip
 
@@ -294,14 +298,25 @@ export default function ManagePackages() {
     try {
       setBusyId(trip.id);
 
-      await updateTripVisibility(trip.id, !trip.visible);
+      await updateTripVisibility(
+        trip.id,
+        !trip.visible
+      ); 
 
-      setTrips((list) =>
-        list.map((t) =>
-          t.id === trip.id
-            ? { ...t, visible: !t.visible }
-            : t
-        )
+      // Update the original API data in the query cache.
+      // The cache contains raw trips, not formatted trips.
+
+      queryClient.setQueryData(
+        TRIPS_QUERY_KEY,
+        (oldTrips) =>
+          oldTrips?.map((t) =>
+            t._id === trip.id
+              ? {
+                  ...t,
+                  isActive: !trip.visible,
+                }
+              : t
+          )
       );
 
       toast.success(
@@ -310,36 +325,51 @@ export default function ManagePackages() {
           : "Package is live again"
       );
     } catch (err) {
-      console.error(err);
+      console.error("Toggle package visibility error:", err);
+
       toast.error(
-        err.response?.data?.message || "Could not update the package"
+        err.response?.data?.message ||
+          "Could not update the package"
       );
     } finally {
       setBusyId(null);
     }
   };
 
-  // 3. Delete a trip
+  // 3. Soft delete a trip
 
   const deleteTrips = async () => {
+    if (!toDelete) return;
+
     try {
       setBusyId(toDelete.id);
 
- await deleteTrip(toDelete.id);
+      await deleteTrip(toDelete.id);
 
+      // Keep the trip in the cache so it can appear
+      // under the Deleted filter.
 
-
-
-      setTrips((list) =>
-        list.filter((t) => t.id !== toDelete.id)
+      queryClient.setQueryData(
+        TRIPS_QUERY_KEY,
+        (oldTrips) =>
+          oldTrips?.map((t) =>
+            t._id === toDelete.id
+              ? {
+                  ...t,
+                  isDeleted: true,
+                }
+              : t
+          )
       );
 
       toast.success("Package deleted");
       setToDelete(null);
     } catch (err) {
-      console.error(err);
+      console.error("Delete package error:", err);
+
       toast.error(
-        err.response?.data?.message || "Could not delete the package"
+        err.response?.data?.message ||
+          "Could not delete the package"
       );
     } finally {
       setBusyId(null);
@@ -349,26 +379,43 @@ export default function ManagePackages() {
   // 4. Calculate counts
 
   const counts = {
-    all: trips.length,
-    upcoming: trips.filter((t) => t.status === "upcoming").length,
-    running: trips.filter((t) => t.status === "running").length,
-    completed: trips.filter((t) => t.status === "completed").length,
-    hidden: trips.filter((t) => !t.visible).length,
-    deleted: trips.filter((t) => t.deleted === true).length,
+    all: showTrips.length,
+
+    upcoming: showTrips.filter(
+      (t) => t.status === "upcoming"
+    ).length,
+
+    running: showTrips.filter(
+      (t) => t.status === "running"
+    ).length,
+
+    completed: showTrips.filter(
+      (t) => t.status === "completed"
+    ).length,
+
+    hidden: showTrips.filter(
+      (t) => !t.visible
+    ).length,
+
+    deleted: showTrips.filter(
+      (t) => t.deleted === true
+    ).length,
   };
 
   // 5. Search, filter and sorting
 
-  const shown = trips
+  const shown = showTrips
     .filter((t) =>
       filter === "hidden"
-        ? !t.visible
+        ? !t.visible && !t.deleted
         : filter === "deleted"
-        ? t.deleted === true
-        : filter === "all" || t.status === filter
+          ? t.deleted === true
+          : filter === "all"
+            ? !t.deleted
+            : !t.deleted && t.status === filter
     )
     .filter((t) =>
-      `${t.title} ${t.code} ${t.guide}`
+      `${t.title} ${t.code || ""} ${t.guide || ""}`
         .toLowerCase()
         .includes(search.toLowerCase())
     )
@@ -377,8 +424,13 @@ export default function ManagePackages() {
         return new Date(b.date) - new Date(a.date);
       }
 
-      if (sortBy === "low") return a.price - b.price;
-      if (sortBy === "high") return b.price - a.price;
+      if (sortBy === "low") {
+        return a.price - b.price;
+      }
+
+      if (sortBy === "high") {
+        return b.price - a.price;
+      }
 
       return new Date(a.date) - new Date(b.date);
     });
@@ -399,13 +451,13 @@ export default function ManagePackages() {
         <header className="mb-7 flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="font-['Instrument_Serif',Georgia,serif] text-[40px] font-normal leading-none text-[#0f3d2a]">
-              Manage packages 
+              Manage packages
             </h1>
 
             <p className="mt-2 text-[#55655b]">
-              {loading
+              {isLoading
                 ? "Loading packages..."
-                : `${trips.length} packages in total`}
+                : `${showTrips.length} packages in total`}
             </p>
           </div>
 
@@ -431,7 +483,10 @@ export default function ManagePackages() {
                     : "border-[#d9ddd4] bg-white text-[#2b3a31] hover:border-[#1b7a4b]"
                 }`}
               >
-                {label} <span className="opacity-70">{counts[key]}</span>
+                {label}{" "}
+                <span className="opacity-70">
+                  {counts[key]}
+                </span>
               </button>
             ))}
           </div>
@@ -450,17 +505,28 @@ export default function ManagePackages() {
               onChange={(e) => setSortBy(e.target.value)}
               className="h-10 rounded-[10px] border border-[#d9ddd4] bg-white px-3 text-sm focus:border-[#0f3d2a] focus:outline-none focus:ring-4 focus:ring-[#0f3d2a]/10"
             >
-              <option value="soonest">Date: soonest first</option>
-              <option value="latest">Date: latest first</option>
-              <option value="low">Price: low to high</option>
-              <option value="high">Price: high to low</option>
+              <option value="soonest">
+                Date: soonest first
+              </option>
+
+              <option value="latest">
+                Date: latest first
+              </option>
+
+              <option value="low">
+                Price: low to high
+              </option>
+
+              <option value="high">
+                Price: high to low
+              </option>
             </select>
           </div>
         </div>
 
         {/* Loading */}
 
-        {loading && (
+        {isLoading && (
           <div className="flex flex-col gap-3">
             {[1, 2, 3, 4].map((n) => (
               <div
@@ -473,11 +539,18 @@ export default function ManagePackages() {
 
         {/* Error */}
 
-        {error && (
+        {isError && (
           <div className="rounded-2xl border border-[#e3e8de] bg-white px-6 py-12 text-center">
-            <p className="mb-4 text-[#55655b]">{error}</p>
+            <p className="mb-4 text-[#55655b]">
+              {error?.response?.data?.message ||
+                error?.message ||
+                "We could not load packages. Please try again."}
+            </p>
 
-            <button className={btnNormal} onClick={loadTrips}>
+            <button
+              className={btnNormal}
+              onClick={() => refetch()}
+            >
               Try again
             </button>
           </div>
@@ -485,66 +558,82 @@ export default function ManagePackages() {
 
         {/* Empty state */}
 
-        {!loading && !error && trips.length === 0 && (
-          <div className="rounded-2xl border border-dashed border-[#bcc8b9] bg-white px-6 py-14 text-center">
-            <h2 className="text-xl font-bold">No packages yet</h2>
+        {!isLoading &&
+          !isError &&
+          showTrips.length === 0 && (
+            <div className="rounded-2xl border border-dashed border-[#bcc8b9] bg-white px-6 py-14 text-center">
+              <h2 className="text-xl font-bold">
+                No packages yet
+              </h2>
 
-            <p className="mb-5 mt-2 text-[#55655b]">
-              Create your first package and it will show up here.
-            </p>
+              <p className="mb-5 mt-2 text-[#55655b]">
+                Create your first package and it will show up here.
+              </p>
 
-            <Link to={ADD_PAGE} className={`${btnNormal} h-10`}>
-              Add new package
-            </Link>
-          </div>
-        )}
+              <Link
+                to={ADD_PAGE}
+                className={`${btnNormal} h-10`}
+              >
+                Add new package
+              </Link>
+            </div>
+          )}
 
         {/* No search results */}
 
-        {!loading && !error && trips.length > 0 && shown.length === 0 && (
-          <div className="rounded-2xl border border-[#e3e8de] bg-white px-6 py-12 text-center">
-            <p className="mb-4 text-[#55655b]">
-              No packages match your search.
-            </p>
+        {!isLoading &&
+          !isError &&
+          showTrips.length > 0 &&
+          shown.length === 0 && (
+            <div className="rounded-2xl border border-[#e3e8de] bg-white px-6 py-12 text-center">
+              <p className="mb-4 text-[#55655b]">
+                No packages match your search.
+              </p>
 
-            <button className={btnNormal} onClick={clearFilters}>
-              Clear search and filters
-            </button>
-          </div>
-        )}
+              <button
+                className={btnNormal}
+                onClick={clearFilters}
+              >
+                Clear search and filters
+              </button>
+            </div>
+          )}
 
         {/* Trip list */}
 
-        {!loading && !error && shown.length > 0 && (
-          <div className="flex flex-col gap-3 lg:gap-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[#e3e8de] lg:bg-white">
+        {!isLoading &&
+          !isError &&
+          shown.length > 0 && (
+            <div className="flex flex-col gap-3 lg:gap-0 lg:overflow-hidden lg:rounded-2xl lg:border lg:border-[#e3e8de] lg:bg-white">
 
-            <div className="hidden grid-cols-[2.6fr_1fr_0.8fr_1fr_1.1fr_260px] gap-4 border-b border-[#e3e8de] bg-[#f5f7f2] px-5 py-3 text-sm font-medium text-[#55655b] lg:grid">
-              <span>Package</span>
-              <span>Start date</span>
-              <span>Duration</span>
-              <span>Price</span>
-              <span>Status</span>
-              <span className="text-right">Actions</span>
+              <div className="hidden grid-cols-[2.6fr_1fr_0.8fr_1fr_1.1fr_260px] gap-4 border-b border-[#e3e8de] bg-[#f5f7f2] px-5 py-3 text-sm font-medium text-[#55655b] lg:grid">
+                <span>Package</span>
+                <span>Start date</span>
+                <span>Duration</span>
+                <span>Price</span>
+                <span>Status</span>
+                <span className="text-right">
+                  Actions
+                </span>
+              </div>
+
+              {shown.map((trip) => (
+                <TripRow
+                  key={trip.id}
+                  trip={trip}
+                  busy={busyId === trip.id}
+                  onToggle={toggleVisible}
+                  onDelete={setToDelete}
+                />
+              ))}
             </div>
-
-            {shown.map((trip) => (
-              <TripRow
-                key={trip.id}
-                trip={trip}
-                busy={busyId === trip.id}
-                onToggle={toggleVisible}
-                onDelete={setToDelete}
-              />
-            ))}
-          </div>
-        )}
+          )}
       </div>
 
       {/* Delete confirmation */}
 
       {toDelete && (
         <DeleteDialog
-          trip={toDelete}
           busy={busyId === toDelete.id}
           onCancel={() => setToDelete(null)}
           onConfirm={deleteTrips}

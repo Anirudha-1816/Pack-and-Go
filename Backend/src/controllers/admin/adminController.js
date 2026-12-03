@@ -22,7 +22,7 @@ export const createAdmin = async (req, res, next) => {
       typeof fullName !== "string" ||
       typeof password !== "string"
     ) {
-      return next(Object.assign(new Error("Full name, email and password are required"), {
+      return next(Object.assign(new Error("Full name, email and password are required"), {   
         status: statusCode.BAD_REQUEST,
       }));
     }
