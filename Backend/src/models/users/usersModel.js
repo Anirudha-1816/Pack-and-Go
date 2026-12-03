@@ -46,7 +46,7 @@ const userSchema = new mongoose.Schema(
     },
     adminRole: {
       type: String,
-      enum: ["Super Admin", "Admin", "Moderator", "Operator"],
+      enum: ["Super Admin", "Admin", "Moderator"],
     },
     phone: {
       type: String,

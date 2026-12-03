@@ -10,7 +10,6 @@ import {
   toggleEventCategory,
   deleteEventCategory,
 } from '../../controllers/components/componentsController.js'
-import adminSettingsRouter from './adminSettingsRoutes.js'
 
 const adminRouter = express.Router()
 
@@ -26,6 +25,5 @@ adminRouter.patch('/event-categories/:id/toggle', checkForAuth, checkForAdmin, t
 adminRouter.delete('/event-categories/:id', checkForAuth, checkForAdmin, deleteEventCategory)
 
 // Settings routes (policies, activity logs)
-adminRouter.use('/', adminSettingsRouter)
 
 export default adminRouter

@@ -1,6 +1,7 @@
 import axios from "axios";
+import { apiBaseUrl } from "../../config/apiBaseUrl";
 
-const API_URL = import.meta.env.VITE_API_URL || "http://localhost:8080";
+const API_URL = apiBaseUrl;
 const BASE_URL = `${API_URL}/admin/event-categories`;
 const options = { withCredentials: true };
 

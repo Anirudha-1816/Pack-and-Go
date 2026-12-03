@@ -2,11 +2,11 @@ import { useForm } from "react-hook-form";
 import { Camera } from "lucide-react";
 import styles from "./AddAdmin.module.css";
 import toast from "react-hot-toast";
-import axios from "axios";
 import { useMutation } from "@tanstack/react-query";
+import adminApi from "../../api/adminApi";
 
 // ---------- Dropdown options ----------
-const roles = ["Super Admin", "Admin", "Operator"];
+const roles = ["Super Admin", "Admin", "Moderator"];
 
 // today's date for validation
 const today = new Date().toLocaleDateString("en-CA");
@@ -35,7 +35,7 @@ export default function AddAdmin() {
 
   const createAdminMutation = useMutation({
     mutationFn: (body) =>
-      axios.post("http://localhost:8080/admin/create-admin", body, {
+      adminApi.post("/create-admin", body, {
         withCredentials: true,
       }),
   });

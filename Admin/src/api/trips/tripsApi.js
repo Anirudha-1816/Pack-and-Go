@@ -1,7 +1,8 @@
 import axios from  'axios'
+import { apiBaseUrl } from "../../config/apiBaseUrl";
 
 export const tripsBaseUrlApi = axios.create({
-  baseURL : `${import.meta.env.VITE_API_URL}/trip`,
+  baseURL : `${apiBaseUrl}/trip`,
     withCredentials : true,
 }) 
 // Get all trips

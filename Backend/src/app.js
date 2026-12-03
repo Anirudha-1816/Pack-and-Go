@@ -18,6 +18,8 @@ import paymentRouter from './routes/payments/paymentRoutes.js'
 import operatorsRouter from './routes/operatorsRoutes.js'
 import operatorTripRouter from './routes/operators/operatorTripRoutes.js'
 import adminOperatorTripRouter from './routes/admin/adminOperatorTripRoutes.js'
+import adminSettingsRouter from './routes/admin/adminSettingsRoutes.js'
+
 
 import errorMiddleWare from './middlewares/errorHandlerMiddleware.js'
 
@@ -48,6 +50,15 @@ const allowedOrigins = [
   'http://localhost:5176',
   'https://pack-and-go-admin.vercel.app'
 ];
+
+const configuredOrigins = (process.env.CLIENT_ORIGINS || "")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+configuredOrigins.forEach((origin) => {
+  if (!allowedOrigins.includes(origin)) allowedOrigins.push(origin);
+});
 
 
 app.set("trust proxy", 1);
@@ -83,6 +94,8 @@ app.use('/api/payments',paymentRouter)
 // Mount the more specific operator trip routes before the general operator API.
 app.use('/operator/trips', operatorTripRouter)
 app.use('/operator',operatorsRouter)
+app.use('/', adminSettingsRouter)
+
 
 app.use(errorMiddleWare)
 

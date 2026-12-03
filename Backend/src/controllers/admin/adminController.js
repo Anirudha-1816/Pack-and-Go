@@ -6,6 +6,13 @@ import { createAuthSession, revokeAuthSession } from '../../utils/sessions/authS
 
 export const createAdmin = async (req, res, next) => {
   try {
+    const creator = await User.findById(req.user.userId).select("role adminRole");
+    if (!creator || creator.role !== "admin" || creator.adminRole !== "Super Admin") {
+      const error = new Error("Only super admins can create admin accounts");
+      error.status = statusCode.FORBIDDEN;
+      return next(error);
+    }
+
     const {
       email,
       fullName,
@@ -41,12 +48,12 @@ export const createAdmin = async (req, res, next) => {
         status: statusCode.BAD_REQUEST,
       }));
     }
-    // if (password.length < 8 || password.length > 30) {
-    //   return next(Object.assign(new Error("Password must be between 8 and 30 characters"), {
-    //     status: statusCode.BAD_REQUEST,
-    //   }));
-    // }
-    if (!["Super Admin", "Admin", "Moderator", "Operator"].includes(role)) {
+    if (password.length < 8 || password.length > 30) {
+      return next(Object.assign(new Error("Password must be between 8 and 30 characters"), {
+        status: statusCode.BAD_REQUEST,
+      }));
+    }
+    if (!["Super Admin", "Admin", "Moderator"].includes(role)) {
       return next(Object.assign(new Error("Select a valid admin role"), {
         status: statusCode.BAD_REQUEST,
       }));
