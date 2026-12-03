@@ -2,7 +2,9 @@ import { useState } from "react";
 import { useForm, useFieldArray } from "react-hook-form";
 import styles from "./AddPackage.module.css";
 import toast from "react-hot-toast";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { tripsBaseUrlApi } from "../../api/trips/tripsApi";
+import { queryKeys } from "../../config/queryKeys";
 
 // ---------- Dropdown options (later you can load these from your API) ----------
 const cities = ["Jaipur", "Delhi", "Mumbai", "Goa", "Manali", "Leh", "Kerala", "Udaipur", "Varanasi", "Kashmir", "Spiti", "Meghalaya"];
@@ -89,6 +91,7 @@ function TierPicker({ name, register, error }) {
 }
 
 export default function AddPackage() {
+  const queryClient = useQueryClient();
   const {
     register,
     handleSubmit,
@@ -110,7 +113,14 @@ export default function AddPackage() {
   });
 
   const [showRoadmap, setShowRoadmap] = useState(false);
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const createMutation = useMutation({
+    mutationFn: (formData) =>
+      tripsBaseUrlApi.post("/create", formData, { withCredentials: true }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.trips.all });
+    },
+  });
+  const isSubmitting = createMutation.isPending;
 
   // Show the terms text box only when "Add new terms" is selected
   const termsType = watch("termsType");
@@ -159,13 +169,10 @@ export default function AddPackage() {
 
     console.log("FormData (what the backend will receive):", Object.fromEntries(formData));
 
-    setIsSubmitting(true);
     const toastId = toast.loading("Adding package...");
 
     try {
-      const res = await tripsBaseUrlApi.post("/create", formData, {
-        withCredentials: true,
-      });
+      const res = await createMutation.mutateAsync(formData);
 
       console.log(res.data);
       toast.success(res.data.message || "Package added successfully", { id: toastId });
@@ -174,8 +181,6 @@ export default function AddPackage() {
     } catch (error) {
       console.error(error);
       toast.error(error.response?.data?.message || "Something went wrong.", { id: toastId });
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

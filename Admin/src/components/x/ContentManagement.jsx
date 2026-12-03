@@ -1,5 +1,7 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../../config/queryKeys";
 // import toast from "react-hot-toast";
 import {
   FaGlassCheers,
@@ -80,9 +82,17 @@ function Switch({ on, onChange, label }) {
 // ---------- Page ----------
 
 export default function ContentManagement() {
-  const [categories, setCategories] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  const {
+    data: categories = [],
+    isLoading: loading,
+    isError,
+    error,
+  } = useQuery({
+    queryKey: queryKeys.categories.all,
+    queryFn: getCategories,
+    select: (res) => res.data || [],
+  });
 
   const [formOpen, setFormOpen] = useState(false);
   const [editing, setEditing] = useState(null); // the category being edited, or null when adding
@@ -96,38 +106,26 @@ export default function ContentManagement() {
     formState: { errors, isSubmitting },
   } = useForm();
 
-  const loadCategories = async () => {
-    try {
-      const res = await getCategories();
-      setCategories(res.data || []);
-      setError("");
-    } catch {
-      setError("Could not load categories. Please refresh the page.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadCategories();
-  }, []);
-
   const showToast = (message, type) => {
     setToast({ message, type });
     setTimeout(() => setToast(null), 3000);
   };
 
   // Runs an API call, closes the popup, shows the success/error message and reloads the list
-  const runAction = async (action, onDone) => {
-    try {
-      const res = await action();
-      onDone?.();
+  const actionMutation = useMutation({
+    mutationFn: (action) => action(),
+    onSuccess: (res) => {
       showToast(res.message || "Done", "success");
-      await loadCategories();
-    } catch (err) {
+      queryClient.invalidateQueries({ queryKey: queryKeys.categories.all });
+    },
+    onError: (err) => {
       showToast(err.response?.data?.message || "Something went wrong", "error");
-    }
+    },
+  });
+
+  const runAction = async (action, onDone) => {
+    await actionMutation.mutateAsync(action);
+    onDone?.();
   };
 
   const openForm = (category = null) => {
@@ -178,9 +176,13 @@ export default function ContentManagement() {
       <div className="mt-6 overflow-hidden rounded-2xl border border-slate-200 bg-white">
         {loading && <p className="p-8 text-center text-sm text-slate-500">Loading categories...</p>}
 
-        {error && <p className="p-8 text-center text-sm text-red-600">{error}</p>}
+        {isError && (
+          <p className="p-8 text-center text-sm text-red-600">
+            {error?.response?.data?.message || error?.message || "Could not load categories. Please refresh the page."}
+          </p>
+        )}
 
-        {!loading && !error && categories.length === 0 && (
+        {!loading && !isError && categories.length === 0 && (
           <p className="p-8 text-center text-sm text-slate-500">
             No categories yet. Add your first one.
           </p>

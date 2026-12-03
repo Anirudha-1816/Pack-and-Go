@@ -10,12 +10,14 @@ import {
 import {
   useQuery,
   useQueryClient,
+  useMutation,
 } from "@tanstack/react-query";
+import { queryKeys } from "../../config/queryKeys";
 
 // ---------- Settings ----------
 
 const ADD_PAGE = "/admin/add-package";
-const TRIPS_QUERY_KEY = ["trips-get"];
+const TRIPS_QUERY_KEY = queryKeys.trips.list;
 const DAY = 86400000;
 
 const money = (n) =>
@@ -292,16 +294,24 @@ export default function ManagePackages() {
     select: (data) => data.map(formatTrip),
   });
 
+  const toggleMutation = useMutation({
+    mutationFn: ({ tripId, isActive }) =>
+      updateTripVisibility(tripId, isActive),
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: (tripId) => deleteTrip(tripId),
+  });
+
   // 2. Show or hide a trip
 
   const toggleVisible = async (trip) => {
     try {
       setBusyId(trip.id);
-
-      await updateTripVisibility(
-        trip.id,
-        !trip.visible
-      ); 
+      await toggleMutation.mutateAsync({
+        tripId: trip.id,
+        isActive: !trip.visible,
+      });
 
       // Update the original API data in the query cache.
       // The cache contains raw trips, not formatted trips.
@@ -343,8 +353,7 @@ export default function ManagePackages() {
 
     try {
       setBusyId(toDelete.id);
-
-      await deleteTrip(toDelete.id);
+      await deleteMutation.mutateAsync(toDelete.id);
 
       // Keep the trip in the cache so it can appear
       // under the Deleted filter.

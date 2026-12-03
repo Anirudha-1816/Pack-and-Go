@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FaSpinner } from "react-icons/fa";
 import {
   FaBell,
@@ -17,6 +18,7 @@ import {
   updatePolicies,
   getActivityLogs,
 } from "../x/adminSettingsApi";
+import { queryKeys } from "../../config/queryKeys";
 
 const STORAGE_KEY = "packgo-admin-settings-demo-v1";
 const PAGE_SIZE = 8;
@@ -250,6 +252,7 @@ function ConfirmModal({ title, description, onConfirm, onClose }) {
 }
 
 export default function AdminSettings() {
+  const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("profile");
   const [settings, setSettings] = useState(readInitialSettings);
   const [savedSettings, setSavedSettings] = useState(readInitialSettings);
@@ -258,28 +261,90 @@ export default function AdminSettings() {
   const [errors, setErrors] = useState({});
   const [password, setPassword] = useState({ current: "", next: "", confirm: "" });
   const [passwordErrors, setPasswordErrors] = useState({});
-  const [passwordLoading, setPasswordLoading] = useState(false);
   const [twoFactor, setTwoFactor] = useState(false);
   const [sessions, setSessions] = useState(DEMO_SESSIONS);
   const [logSearch, setLogSearch] = useState("");
   const [logStatus, setLogStatus] = useState("All");
   const [logPage, setLogPage] = useState(1);
+  const passwordMutation = useMutation({
+    mutationFn: updatePassword,
+  });
+  const policiesMutation = useMutation({
+    mutationFn: updatePolicies,
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: queryKeys.settings.policies });
+    },
+  });
+  const passwordLoading = passwordMutation.isPending;
+  const policiesSaving = policiesMutation.isPending;
 
-  // Profile loading
-  const [profileLoading, setProfileLoading] = useState(true);
-  const [profileError, setProfileError] = useState(null);
+  const {
+    data: profileResponse,
+    isLoading: profileLoading,
+    isError: profileError,
+    error: profileQueryError,
+  } = useQuery({
+    queryKey: queryKeys.settings.profile,
+    queryFn: getCurrentUser,
+  });
 
-  // Policies loading
-  const [policiesLoading, setPoliciesLoading] = useState(true);
-  const [policiesError, setPoliciesError] = useState(null);
-  const [policiesSaving, setPoliciesSaving] = useState(false);
+  const {
+    data: policiesResponse,
+    isLoading: policiesLoading,
+    isError: policiesError,
+    error: policiesQueryError,
+  } = useQuery({
+    queryKey: queryKeys.settings.policies,
+    queryFn: getPolicies,
+  });
 
-  // Activity logs
-  const [logs, setLogs] = useState([]);
-  const [logsTotal, setLogsTotal] = useState(0);
-  const [logsTotalPages, setLogsTotalPages] = useState(1);
-  const [logsLoading, setLogsLoading] = useState(false);
-  const [logsError, setLogsError] = useState(null);
+  const logFilters = {
+    search: logSearch,
+    status: logStatus,
+    page: logPage,
+    limit: LOGS_PAGE_SIZE,
+  };
+  const {
+    data: logsResponse,
+    isLoading: logsLoading,
+    isError: logsError,
+  } = useQuery({
+    queryKey: queryKeys.settings.logs(logFilters),
+    queryFn: () => getActivityLogs(logFilters),
+    enabled: activeTab === "logs",
+  });
+
+  const logs = logsResponse?.data || [];
+  const logsTotal = logsResponse?.total || 0;
+  const logsTotalPages = logsResponse?.totalPages || 1;
+
+  useEffect(() => {
+    if (!profileResponse?.success || !profileResponse.data) return;
+    const user = profileResponse.data;
+    setSettings((s) => ({
+      ...s,
+      profile: { ...s.profile, name: user.fullName || user.name || "", email: user.email || "" },
+    }));
+    setSavedSettings((s) => ({
+      ...s,
+      profile: { ...s.profile, name: user.fullName || user.name || "", email: user.email || "" },
+    }));
+  }, [profileResponse]);
+
+  useEffect(() => {
+    if (!policiesResponse?.success || !policiesResponse.data) return;
+    const p = policiesResponse.data;
+    const nextPolicies = {
+      userSignup: p.userSignup ?? true,
+      operatorSignup: p.operatorSignup ?? true,
+      operatorApproval: p.operatorApproval ?? true,
+      cancellation: p.cancellation ?? "moderate",
+      reviews: p.reviews ?? "flagged",
+      suspension: p.suspension ?? "reports",
+    };
+    setSettings((s) => ({ ...s, policies: nextPolicies }));
+    setSavedSettings((s) => ({ ...s, policies: nextPolicies }));
+  }, [policiesResponse]);
 
   const isDirty = JSON.stringify(settings) !== JSON.stringify(savedSettings);
   const activeTabLabel = TABS.find((item) => item.id === activeTab)?.label || "Settings";
@@ -290,114 +355,6 @@ export default function AdminSettings() {
     return () => window.clearTimeout(timer);
   }, [toast]);
 
-  // Load profile on mount
-  useEffect(() => {
-    let mounted = true;
-    setProfileLoading(true);
-    getCurrentUser()
-      .then((res) => {
-        if (!mounted) return;
-        if (res.success && res.data) {
-          const user = res.data;
-          setSettings((s) => ({
-            ...s,
-            profile: {
-              ...s.profile,
-              name: user.fullName || user.name || "",
-              email: user.email || "",
-            },
-          }));
-          setSavedSettings((s) => ({
-            ...s,
-            profile: {
-              ...s.profile,
-              name: user.fullName || user.name || "",
-              email: user.email || "",
-            },
-          }));
-        }
-        setProfileError(null);
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setProfileError(err.response?.data?.message || "Failed to load profile");
-      })
-      .finally(() => {
-        if (mounted) setProfileLoading(false);
-      });
-    return () => { mounted = false; };
-  }, []);
-
-  // Load policies on mount
-  useEffect(() => {
-    let mounted = true;
-    setPoliciesLoading(true);
-    getPolicies()
-      .then((res) => {
-        if (!mounted) return;
-        if (res.success && res.data) {
-          const p = res.data;
-          setSettings((s) => ({
-            ...s,
-            policies: {
-              ...s.policies,
-              userSignup: p.userSignup ?? true,
-              operatorSignup: p.operatorSignup ?? true,
-              operatorApproval: p.operatorApproval ?? true,
-              cancellation: p.cancellation ?? "moderate",
-              reviews: p.reviews ?? "flagged",
-              suspension: p.suspension ?? "reports",
-            },
-          }));
-          setSavedSettings((s) => ({
-            ...s,
-            policies: {
-              ...s.policies,
-              userSignup: p.userSignup ?? true,
-              operatorSignup: p.operatorSignup ?? true,
-              operatorApproval: p.operatorApproval ?? true,
-              cancellation: p.cancellation ?? "moderate",
-              reviews: p.reviews ?? "flagged",
-              suspension: p.suspension ?? "reports",
-            },
-          }));
-        }
-        setPoliciesError(null);
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setPoliciesError(err.response?.data?.message || "Failed to load policies");
-      })
-      .finally(() => {
-        if (mounted) setPoliciesLoading(false);
-      });
-    return () => { mounted = false; };
-  }, []);
-
-  // Load activity logs when tab changes to logs or filters change
-  useEffect(() => {
-    if (activeTab !== "logs") return;
-    let mounted = true;
-    setLogsLoading(true);
-    getActivityLogs({ search: logSearch, status: logStatus, page: logPage, limit: LOGS_PAGE_SIZE })
-      .then((res) => {
-        if (!mounted) return;
-        if (res.success) {
-          setLogs(res.data || []);
-          setLogsTotal(res.total || 0);
-          setLogsTotalPages(res.totalPages || 1);
-        }
-        setLogsError(null);
-      })
-      .catch((err) => {
-        if (!mounted) return;
-        setLogsError(err.response?.data?.message || "Failed to load activity logs");
-      })
-      .finally(() => {
-        if (mounted) setLogsLoading(false);
-      });
-    return () => { mounted = false; };
-  }, [activeTab, logSearch, logStatus, logPage]);
 
   const notify = (message, type = "success") => setToast({ message, type });
 
@@ -419,18 +376,15 @@ export default function AdminSettings() {
         reviews: settings.policies.reviews,
         suspension: settings.policies.suspension,
       };
-      setPoliciesSaving(true);
-      updatePolicies(policyData)
-        .then((res) => {
+      policiesMutation.mutate(policyData, {
+        onSuccess: (res) => {
           setSavedSettings((s) => ({ ...s, policies: policyData }));
           notify(res.message || "Policies updated successfully", "success");
-        })
-        .catch((err) => {
+        },
+        onError: (err) => {
           notify(err.response?.data?.message || "Failed to update policies", "error");
-        })
-        .finally(() => {
-          setPoliciesSaving(false);
-        });
+        },
+      });
       return;
     }
 
@@ -498,19 +452,19 @@ export default function AdminSettings() {
     setPasswordErrors(nextErrors);
     if (Object.keys(nextErrors).length) return;
 
-    setPasswordLoading(true);
-    updatePassword({ currentPassword: password.current, newPassword: password.next, confirmPassword: password.confirm })
-      .then((res) => {
+    passwordMutation.mutate(
+      { currentPassword: password.current, newPassword: password.next, confirmPassword: password.confirm },
+      {
+        onSuccess: (res) => {
         setPassword({ current: "", next: "", confirm: "" });
         setPasswordErrors({});
         notify(res.message || "Password updated successfully", "success");
-      })
-      .catch((err) => {
+        },
+        onError: (err) => {
         notify(err.response?.data?.message || "Failed to update password", "error");
-      })
-      .finally(() => {
-        setPasswordLoading(false);
-      });
+        },
+      }
+    );
   };
 
   const filteredLogs = useMemo(() => {
@@ -599,7 +553,9 @@ export default function AdminSettings() {
                     <span className="ml-2 text-sm text-slate-500">Loading profile...</span>
                   </div>
                 ) : profileError ? (
-                  <p className="text-sm text-red-600">{profileError}</p>
+                  <p className="text-sm text-red-600">
+                    {profileQueryError?.response?.data?.message || "Failed to load profile"}
+                  </p>
                 ) : (
                   <>
                     <p className="text-sm text-teal-700 font-medium mb-4">Name and email loaded from backend. Phone and photo are local demo values.</p>
@@ -733,7 +689,9 @@ export default function AdminSettings() {
                 </Card>
               ) : policiesError ? (
                 <Card title="Error">
-                  <p className="text-sm text-red-600">{policiesError}</p>
+                  <p className="text-sm text-red-600">
+                    {policiesQueryError?.response?.data?.message || "Failed to load policies"}
+                  </p>
                 </Card>
               ) : (
                 <>

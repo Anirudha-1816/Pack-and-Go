@@ -1,10 +1,9 @@
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Camera } from "lucide-react";
 import styles from "./AddAdmin.module.css";
 import toast from "react-hot-toast";
-// import adminApi from "../../api/adminApi";
 import axios from "axios";
+import { useMutation } from "@tanstack/react-query";
 
 // ---------- Dropdown options ----------
 const roles = ["Super Admin", "Admin", "Operator"];
@@ -34,10 +33,15 @@ export default function AddAdmin() {
     defaultValues: { role: "Admin" },
   });
 
-  const [isSubmitting, setIsSubmitting] = useState(false);
+  const createAdminMutation = useMutation({
+    mutationFn: (body) =>
+      axios.post("http://localhost:8080/admin/create-admin", body, {
+        withCredentials: true,
+      }),
+  });
+  const isSubmitting = createAdminMutation.isPending;
 
   const onSubmit = async (data) => {
-    setIsSubmitting(true);
     const toastId = toast.loading("Adding admin...");
 
     try {
@@ -47,7 +51,7 @@ export default function AddAdmin() {
         feedback: Boolean(data.permissions?.feedback),
       };
 
-      await axios.post("http://localhost:8080/admin/create-admin", {
+      await createAdminMutation.mutateAsync({
         fullName: data.fullName.trim(),
         email: data.email.trim(),
         phone: data.phone.trim(),
@@ -56,16 +60,13 @@ export default function AddAdmin() {
         permissions,
         startDate: data.startDate,
         endDate: data.endDate,
-      },
-   { withCredentials: true });
+      });
 
       toast.success("Admin added successfully", { id: toastId });
       reset({ role: "Admin" });
     } catch (error) {
       console.error(error);
       toast.error(error.response?.data?.message || "Something went wrong.", { id: toastId });
-    } finally {
-      setIsSubmitting(false);
     }
   };
 

@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
 import toast from "react-hot-toast";
 import baseApi from "../../api/baseApi";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../../config/queryKeys";
 
 // The reason must be at least this long, so admins write something useful
 const MIN_REASON = 10;
@@ -270,10 +272,18 @@ function OperatorCard({ operator, busy, onApprove, onReject, onPending }) {
 // ---------- The page ----------
 
 export default function OperatorRequests() {
-  const [operators, setOperators] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
+  const queryClient = useQueryClient();
+  const {
+    data: operators = [],
+    isLoading: loading,
+    isFetching: refreshing,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.operators.requests,
+    queryFn: fetchOperatorRequests,
+  });
 
   const [tab, setTab] = useState("pending");
   const [search, setSearch] = useState("");
@@ -282,57 +292,20 @@ export default function OperatorRequests() {
   const [busyId, setBusyId] = useState(null); // the operator we are changing right now
   const [toReject, setToReject] = useState(null); // the operator waiting for a rejection reason
 
-  // 1. Get all operators
-  async function loadOperators({ refresh = false } = {}) {
-    if (refresh) {
-      setRefreshing(true);
-    } else {
-      setLoading(true);
-    }
-    setError("");
-
-    try {
-      setOperators(await fetchOperatorRequests());
-    } catch (err) {
-      console.error("Could not load operator requests:", err);
-      setError("We could not load the operator requests. Please try again.");
-    } finally {
-      if (refresh) {
-        setRefreshing(false);
-      } else {
-        setLoading(false);
-      }
-    }
-  }
-
-  useEffect(() => {
-    let active = true;
-
-    fetchOperatorRequests()
-      .then((list) => {
-        if (active) setOperators(list);
-      })
-      .catch((err) => {
-        console.error("Could not load operator requests:", err);
-        if (active) setError("We could not load the operator requests. Please try again.");
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, []);
-
   // 2. Change the status of one operator (approved, rejected or pending)
+  const statusMutation = useMutation({
+    mutationFn: ({ operatorId, status, rejectionReason }) =>
+      baseApi.patch(`/operator/status/${operatorId}`, { status, rejectionReason }),
+  });
+
   async function changeStatus(operator, status, rejectionReason = "") {
     try {
       setBusyId(operator._id);
-      const res = await baseApi.patch(
-        `/operator/status/${operator._id}`,
-        { status, rejectionReason }
-      );
+      const res = await statusMutation.mutateAsync({
+        operatorId: operator._id,
+        status,
+        rejectionReason,
+      });
 
       // Use what the server sends back, or work it out here if it sends nothing
       const fromServer = res.data?.data || res.data?.operator;
@@ -342,7 +315,9 @@ export default function OperatorRequests() {
         approvedAt: status === "approved" ? new Date().toISOString() : null,
       };
 
-      setOperators((list) => list.map((o) => (o._id === operator._id ? { ...o, ...updated } : o)));
+      queryClient.setQueryData(queryKeys.operators.requests, (list = []) =>
+        list.map((o) => (o._id === operator._id ? { ...o, ...updated } : o))
+      );
 
       const messages = {
         approved: `${operator.name} is approved`,
@@ -405,7 +380,7 @@ export default function OperatorRequests() {
           <button
             type="button"
             className={btnNormal}
-            onClick={() => loadOperators({ refresh: true })}
+            onClick={() => refetch()}
             disabled={loading || refreshing}
             aria-label={refreshing ? "Refreshing operator requests" : "Refresh operator requests"}
           >
@@ -480,17 +455,19 @@ export default function OperatorRequests() {
         )}
 
         {/* Error */}
-        {error && (
+        {isError && (
           <div className="rounded-2xl border border-[#e3e8de] bg-white px-6 py-12 text-center">
-            <p className="mb-4 text-[#55655b]">{error}</p>
-            <button className={btnNormal} onClick={loadOperators}>
+            <p className="mb-4 text-[#55655b]">
+              {error?.response?.data?.message || error?.message || "We could not load the operator requests. Please try again."}
+            </p>
+            <button className={btnNormal} onClick={() => refetch()}>
               Try again
             </button>
           </div>
         )}
 
         {/* Nothing to show */}
-        {!loading && !error && shown.length === 0 && (
+        {!loading && !isError && shown.length === 0 && (
           <div className="rounded-2xl border border-dashed border-[#bcc8b9] bg-white px-6 py-14 text-center">
             <h2 className="text-xl font-bold">
               {search
@@ -515,7 +492,7 @@ export default function OperatorRequests() {
         )}
 
         {/* The list */}
-        {!loading && !error && shown.length > 0 && (
+        {!loading && !isError && shown.length > 0 && (
           <div className="flex flex-col gap-3">
             {shown.map((operator) => (
               <OperatorCard

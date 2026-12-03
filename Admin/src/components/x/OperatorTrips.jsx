@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "../../config/queryKeys";
 import {
   FaCalendar,
   FaMapMarkerAlt,
@@ -714,10 +716,6 @@ function DetailView({ trip, onClose, onApprove, onReject, onDelete, busyId }) {
 
 // ---------- Main Page Component ----------
 export default function OperatorTrips() {
-  const [trips, setTrips] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
   const [tab, setTab] = useState("pending");
   const [search, setSearch] = useState("");
   const [sortBy, setSortBy] = useState("newest");
@@ -726,30 +724,32 @@ export default function OperatorTrips() {
   const [showRejectDialog, setShowRejectDialog] = useState(false);
   const [showApproveDialog, setShowApproveDialog] = useState(false);
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
+  const queryClient = useQueryClient();
+  const status = tab === "all" ? undefined : tab;
+  const {
+    data: trips = [],
+    isLoading: loading,
+    isFetching: refreshing,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.operatorTrips.list(status),
+    queryFn: () => fetchOperatorTrips(status),
+  });
 
-  // 1. Load trips on mount and when tab changes
-  const loadTrips = async ({ refresh = false } = {}) => {
-    if (refresh) setRefreshing(true);
-    else setLoading(true);
-    setError("");
+  const approveMutation = useMutation({
+    mutationFn: (id) => approveOperatorTrip(id),
+  });
+  const rejectMutation = useMutation({
+    mutationFn: ({ id, reason }) => rejectOperatorTrip(id, reason),
+  });
+  const deleteMutation = useMutation({
+    mutationFn: (id) => deleteOperatorTrip(id),
+  });
 
-    try {
-      const status = tab === "all" ? undefined : tab;
-      const data = await fetchOperatorTrips(status);
-      setTrips(data);
-    } catch (err) {
-      console.error("Could not load operator trips:", err);
-      setError(err.response?.data?.message || "We could not load the operator trips. Please try again.");
-    } finally {
-      if (refresh) setRefreshing(false);
-      else setLoading(false);
-    }
-  };
-
-  useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    loadTrips();
-  }, [tab]);
+  const invalidateTripLists = () =>
+    queryClient.invalidateQueries({ queryKey: queryKeys.operatorTrips.all });
 
   // 2. Handle approve
   const handleApprove = (trip) => {
@@ -761,11 +761,11 @@ export default function OperatorTrips() {
     if (!selectedTrip) return;
     try {
       setBusyId(selectedTrip._id);
-      await approveOperatorTrip(selectedTrip._id);
+      await approveMutation.mutateAsync(selectedTrip._id);
       showSuccess(`${selectedTrip.title} approved and published for travelers.`);
       setShowApproveDialog(false);
       setSelectedTrip(null);
-      loadTrips({ refresh: true });
+      invalidateTripLists();
     } catch (err) {
       console.error("Could not approve:", err);
       showError(err.response?.data?.message || "Could not approve the package.");
@@ -784,11 +784,11 @@ export default function OperatorTrips() {
     if (!selectedTrip) return;
     try {
       setBusyId(selectedTrip._id);
-      await rejectOperatorTrip(selectedTrip._id, reason);
+      await rejectMutation.mutateAsync({ id: selectedTrip._id, reason });
       showSuccess(`${selectedTrip.title} was rejected.`);
       setShowRejectDialog(false);
       setSelectedTrip(null);
-      loadTrips({ refresh: true });
+      invalidateTripLists();
     } catch (err) {
       console.error("Could not reject:", err);
       showError(err.response?.data?.message || "Could not reject the package.");
@@ -807,11 +807,11 @@ export default function OperatorTrips() {
     if (!selectedTrip) return;
     try {
       setBusyId(selectedTrip._id);
-      await deleteOperatorTrip(selectedTrip._id);
+      await deleteMutation.mutateAsync(selectedTrip._id);
       showSuccess(`${selectedTrip.title} was deleted.`);
       setShowDeleteDialog(false);
       setSelectedTrip(null);
-      loadTrips({ refresh: true });
+      invalidateTripLists();
     } catch (err) {
       console.error("Could not delete:", err);
       showError(err.response?.data?.message || "Could not delete the package.");
@@ -868,7 +868,7 @@ export default function OperatorTrips() {
           <button
             type="button"
             className={btnNormal}
-            onClick={() => loadTrips({ refresh: true })}
+            onClick={() => refetch()}
             disabled={loading || refreshing}
             aria-label={refreshing ? "Refreshing operator trips" : "Refresh operator trips"}
           >
@@ -943,17 +943,19 @@ export default function OperatorTrips() {
         )}
 
         {/* Error */}
-        {error && (
+        {isError && (
           <div className="rounded-2xl border border-[#e3e8de] bg-white px-6 py-12 text-center">
-            <p className="mb-4 text-[#55655b]">{error}</p>
-            <button className={btnNormal} onClick={loadTrips}>
+            <p className="mb-4 text-[#55655b]">
+              {error?.response?.data?.message || error?.message || "We could not load the operator trips. Please try again."}
+            </p>
+            <button className={btnNormal} onClick={() => refetch()}>
               Try again
             </button>
           </div>
         )}
 
         {/* Empty state */}
-        {!loading && !error && shown.length === 0 && (
+        {!loading && !isError && shown.length === 0 && (
           <div className="rounded-2xl border border-dashed border-[#bcc8b9] bg-white px-6 py-14 text-center">
             <h2 className="text-xl font-bold">
               {search
@@ -978,7 +980,7 @@ export default function OperatorTrips() {
         )}
 
         {/* Trip list */}
-        {!loading && !error && shown.length > 0 && (
+        {!loading && !isError && shown.length > 0 && (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {shown.map((trip) => (
               <OperatorTripCard

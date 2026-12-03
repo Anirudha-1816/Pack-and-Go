@@ -1,7 +1,9 @@
 // Flow: admin booking API -> saved paise amount -> formatted booking list.
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useQuery } from "@tanstack/react-query";
 import baseApi from "../../api/baseApi";
+import { queryKeys } from "../../config/queryKeys";
 import styles from './AdminBookings.module.css'
 const statusTabs = ["All", "Pending", "Confirmed", "Cancelled"];
 
@@ -61,49 +63,28 @@ const formatBooking = (booking) => {
 
 // Load and display bookings so administrators can review their payment status.
  function AdminBookings() {
-  const [bookings, setBookings] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState("");
-  const [reloadKey, setReloadKey] = useState(0);
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState("All");
   const [tripFilter, setTripFilter] = useState("All");
   const [selectedId, setSelectedId] = useState(null); // booking open in the pop-up
 
-  useEffect(() => {
-    let active = true;
-
-    // Load the latest booking list from the backend.
-    const loadBookings = async () => {
-      try {
-        const { data } = await baseApi.get("/booking/admin/get");
-        const apiBookings = data.bookings || [];
-        if (active) setBookings(apiBookings.map(formatBooking));
-      } catch (requestError) {
-        if (active) {
-          setError(
-            requestError.response?.data?.message || "Could not load bookings. Please try again."
-          );
-        }
-      } finally {
-        if (active) {
-          setLoading(false);
-          setRefreshing(false);
-        }
-       }
-    };
-
-    loadBookings();
-    return () => { active = false; };
-  }, [reloadKey]);
+  const {
+    data: bookings = [],
+    isLoading: loading,
+    isFetching: refreshing,
+    isError,
+    error,
+    refetch,
+  } = useQuery({
+    queryKey: queryKeys.bookings.list,
+    queryFn: async () => {
+      const { data } = await baseApi.get("/booking/admin/get");
+      return (data.bookings || []).map(formatBooking);
+    },
+  });
 
   // Reload the list after an administrator asks for fresh data.
-  const refreshBookings = () => {
-    setError("");
-    setRefreshing(true);
-    setReloadKey((key) => key + 1);
-  };
+  const refreshBookings = () => refetch();
 
   // The booking shown in the pop-up (null when the pop-up is closed)
   const selected = bookings.find((booking) => booking.id === selectedId);
@@ -208,10 +189,14 @@ const formatBooking = (booking) => {
           </div>
 
           {/* ---------- Table ---------- */}
-          {error && <p className={styles.error} role="alert">{error}</p>}
+          {isError && (
+            <p className={styles.error} role="alert">
+              {error?.response?.data?.message || error?.message || "Could not load bookings. Please try again."}
+            </p>
+          )}
 
           <div className={styles.tableWrap}>
-            {!loading && !error && <table className={styles.table}>
+            {!loading && !isError && <table className={styles.table}>
               <thead>
                 <tr>
                   <th>Booking</th>
@@ -274,7 +259,7 @@ const formatBooking = (booking) => {
             </table>}
 
             {loading && <p className={styles.empty}>Loading bookings...</p>}
-            {!loading && !error && visibleBookings.length === 0 && (
+            {!loading && !isError && visibleBookings.length === 0 && (
               <p className={styles.empty}>No bookings match your search or filters.</p>
             )}
           </div>
