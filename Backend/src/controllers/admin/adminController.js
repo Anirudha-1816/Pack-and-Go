@@ -149,7 +149,7 @@ export const loginAdmin = async (req, res, next) => {
     if (!isMatch) return fail();
 
 
-    if (user.role !== "admin"){
+    if (user.role !== "admin" && user.role !== "SuperAdmin"){
 
         const error = new Error('Unauthorized')
         error.status = statusCode.UNAUTHORIZED
@@ -157,7 +157,7 @@ export const loginAdmin = async (req, res, next) => {
         return next(error)
     } 
 
-    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000); 
     const sessionId = await createAuthSession(req, user._id, "admin", expiresAt);
     const token = jwt.sign(
       { userId: user._id, role: user.role, sessionId },
