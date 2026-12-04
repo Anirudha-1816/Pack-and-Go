@@ -74,7 +74,7 @@ export default function Footer() {
         {/* 1. Brand */}
         <div className={styles.brandBox}>
           <Link to="/" className={styles.brand}>
-            <img src="/pwa-192x192.png" alt="" />
+            <img src="/main.png" alt="" />
             <span>
               Pack<em>&amp;</em>Go
             </span>

@@ -1,20 +1,38 @@
 // Flow: booking API returns integer paise -> dashboard formats rupees for display.
 
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
-import Navbar from "../Navbar/Navbar";
+import {
+  CalendarDays,
+  Compass,
+  Eye,
+  EyeOff,
+  House,
+  LogOut,
+  Luggage,
+  MapPin,
+  Menu,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Settings,
+  Ticket,
+  X,
+} from "lucide-react";
 import useAuthStore from "../../Stores/authStore";
 import apiUsers from "../../apis/apiUsers";
 import apiBooking from "../../apis/apiBooking";
+import { getNav } from "../Navbar/api";
 import styles from "./Dashboard.module.css";
 
 // ---------- Settings ----------
 
-const LOGOUT_API = `/logout`;
 const UPDATE_PASSWORD_API = `/update-password`;
 const LOGIN_PAGE = "/login";
+const DASHBOARD_PAGE = "/user-dashboard";
+const BROWSE_PAGE = "/package";
+const HOME_PAGE = "/";
 
 const DAY = 86400000;
 
@@ -24,6 +42,13 @@ const STATUS_LABEL = {
   completed: "Completed",
   cancelled: "Cancelled",
 };
+
+// Links shown in the sidebar (every one of these routes already exists)
+const NAV_LINKS = [
+  { to: HOME_PAGE, label: "Home", icon: <House size={20} /> },
+  { to: DASHBOARD_PAGE, label: "My trips", icon: <Luggage size={20} /> },
+  { to: BROWSE_PAGE, label: "Browse trips", icon: <Compass size={20} /> },
+];
 
 // ---------- Helpers ----------
 
@@ -158,50 +183,204 @@ function StatusPill({ status, small: isSmall = false }) {
 
 // Label + input + error message. `registration` is the result of react-hook-form's register().
 // `aside` is optional small text on the right of the label (like a character counter).
-function Field({ label, aside, registration, error, invalid = false, ...inputProps }) {
+// Password fields get a show / hide button.
+function Field({ label, aside, registration, error, invalid = false, type = "text", ...inputProps }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === "password";
+
   return (
-    <label className={styles.field}>
-      <span className={styles.fieldLabel}>
+    <div className={styles.field}>
+      <label htmlFor={registration.name} className={styles.fieldLabel}>
         {label}
         {aside && <em aria-hidden="true">{aside}</em>}
-      </span>
-      <input {...inputProps} {...registration} aria-invalid={Boolean(error) || invalid} />
+      </label>
+
+      <div className={styles.inputWrap}>
+        <input
+          {...inputProps}
+          {...registration}
+          id={registration.name}
+          type={isPassword && showPassword ? "text" : type}
+          aria-invalid={Boolean(error) || invalid}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            className={styles.eyeButton}
+            onClick={() => setShowPassword(!showPassword)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        )}
+      </div>
+
       {error && <small role="alert">{error}</small>}
-    </label>
+    </div>
+  );
+}
+
+// ---------- Sidebar ----------
+
+// Logo + name. The logo comes from the same API the old navbar used.
+function Brand({ logo }) {
+  return (
+    <Link to={HOME_PAGE} className={styles.brand} aria-label="Pack&Go home">
+      {logo && <img src={logo} alt="" className={styles.logo} />}
+      <span className={styles.brandName}>
+        Pack<span className={styles.amp}>&amp;</span>Go
+      </span>
+    </Link>
+  );
+}
+
+// Desktop: collapsible sidebar. Mobile: top bar with a menu button that opens the sidebar as a drawer.
+function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout }) {
+  const [collapsed, setCollapsed] = useState(false);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [logo, setLogo] = useState("");
+
+  useEffect(() => {
+    getNav()
+      .then((items) => setLogo(items[0]?.logo || ""))
+      .catch(() => {});
+  }, []);
+
+  // While the mobile menu is open: Escape closes it and the page behind it cannot scroll.
+  useEffect(() => {
+    if (!mobileOpen) return;
+
+    const closeOnEscape = (event) => {
+      if (event.key === "Escape") setMobileOpen(false);
+    };
+
+    document.body.style.overflow = "hidden";
+    window.addEventListener("keydown", closeOnEscape);
+
+    return () => {
+      document.body.style.overflow = "";
+      window.removeEventListener("keydown", closeOnEscape);
+    };
+  }, [mobileOpen]);
+
+  const closeMobile = () => setMobileOpen(false);
+
+  // A tooltip is only needed when the sidebar shows icons without text
+  const tip = (text) => (collapsed ? text : undefined);
+
+  return (
+    <>
+      <div className={styles.mobileBar}>
+        <button
+          type="button"
+          className={styles.iconButton}
+          onClick={() => setMobileOpen(true)}
+          aria-label="Open menu"
+          aria-expanded={mobileOpen}
+          aria-controls="dashboard-sidebar"
+        >
+          <Menu size={22} />
+        </button>
+        <Brand logo={logo} />
+      </div>
+
+      {mobileOpen && <div className={styles.backdrop} onClick={closeMobile} />}
+
+      <aside
+        id="dashboard-sidebar"
+        className={`${styles.sidebar} ${collapsed ? styles.collapsed : ""} ${
+          mobileOpen ? styles.sidebarOpen : ""
+        }`}
+      >
+        <div className={styles.sideTop}>
+          <Brand logo={logo} />
+          <button
+            type="button"
+            className={`${styles.iconButton} ${styles.closeMenu}`}
+            onClick={closeMobile}
+            aria-label="Close menu"
+          >
+            <X size={20} />
+          </button>
+        </div>
+
+        <nav className={styles.nav} aria-label="Dashboard">
+          {NAV_LINKS.map(({ to, label, icon }) => (
+            <NavLink
+              key={to}
+              to={to}
+              end
+              title={tip(label)}
+              onClick={closeMobile}
+              className={({ isActive }) =>
+                isActive ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem
+              }
+            >
+              {icon}
+              <span className={styles.navLabel}>{label}</span>
+            </NavLink>
+          ))}
+
+          <hr className={styles.divider} />
+
+          <button
+            type="button"
+            className={styles.navItem}
+            title={tip("Account settings")}
+            onClick={() => {
+              closeMobile();
+              onOpenSettings();
+            }}
+            aria-haspopup="dialog"
+            aria-expanded={settingsOpen}
+          >
+            <Settings size={20} />
+            <span className={styles.navLabel}>Account settings</span>
+          </button>
+        </nav>
+
+        <div className={styles.sideBottom}>
+          <button
+            type="button"
+            className={`${styles.navItem} ${styles.collapseButton}`}
+            title={tip(collapsed ? "Expand menu" : "Collapse menu")}
+            onClick={() => setCollapsed(!collapsed)}
+            aria-expanded={!collapsed}
+          >
+            {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+            <span className={styles.navLabel}>{collapsed ? "Expand menu" : "Collapse menu"}</span>
+          </button>
+
+          <div className={styles.user} title={tip(displayName)}>
+            <span className={styles.avatar} aria-hidden="true">
+              {getInitials(displayName)}
+            </span>
+            <div className={styles.identity}>
+              <strong>{displayName}</strong>
+              {email && <span>{email}</span>}
+            </div>
+          </div>
+
+          <button type="button" className={styles.navItem} title={tip("Log out")} onClick={onLogout}>
+            <LogOut size={20} />
+            <span className={styles.navLabel}>Log out</span>
+          </button>
+        </div>
+      </aside>
+    </>
   );
 }
 
 // ---------- Page header ----------
 
-function PageHeader({ firstName, stats, loading, settingsOpen, onOpenSettings }) {
+function PageHeader({ firstName }) {
   return (
     <header className={styles.header}>
-      <div className={styles.headerTop}>
-        <div>
-          <span className={styles.eyebrow}>YOUR PACK&amp;GO ACCOUNT</span>
-          <h1>Welcome back, {firstName}</h1>
-          <p>Your trips, travel details and account at a glance.</p>
-        </div>
-        <button
-          type="button"
-          className={styles.settingsButton}
-          onClick={onOpenSettings}
-          aria-expanded={settingsOpen}
-          aria-controls="settings-drawer"
-        >
-          <span aria-hidden="true">⚙</span>
-          Account settings
-        </button>
+      <div>
+        <h1>Welcome back, {firstName} !</h1>
+        <p>Your trips, travel details and account at a glance.</p>
       </div>
 
-      <dl className={styles.stats} aria-label="Trip summary">
-        {stats.map(({ label, value }) => (
-          <div key={label} className={styles.stat}>
-            <dt>{label}</dt>
-            <dd>{loading ? "—" : value}</dd>
-          </div>
-        ))}
-      </dl>
     </header>
   );
 }
@@ -210,8 +389,8 @@ function PageHeader({ firstName, stats, loading, settingsOpen, onOpenSettings })
 
 function TripList({ bookings, selectedId, onSelect }) {
   return (
-    <aside className={styles.sidebar} aria-label="My trips">
-      <div className={styles.sideHead}>
+    <section className={styles.tripList} aria-label="My trips">
+      <div className={styles.listHead}>
         <h2>My trips</h2>
         <span>{bookings.length}</span>
       </div>
@@ -246,17 +425,20 @@ function TripList({ bookings, selectedId, onSelect }) {
           );
         })}
       </ul>
-    </aside>
+    </section>
   );
 }
 
 // ---------- Trip details ----------
 
 // A titled card with label/value rows.
-function InfoCard({ title, rows }) {
+function InfoCard({ title, icon, rows }) {
   return (
     <section className={styles.infoCard}>
-      <h3>{title}</h3>
+      <h3>
+        {icon}
+        {title}
+      </h3>
       <dl>
         {rows.map(([label, value]) => (
           <div key={label}>
@@ -285,6 +467,7 @@ function TripDetails({ booking }) {
   const infoCards = [
     {
       title: "Trip",
+      icon: <CalendarDays size={18} />,
       rows: [
         ["Starts on", formatDate(start, true)],
         ["Duration", `${trip.duration} days / ${trip.duration - 1} nights`],
@@ -294,6 +477,7 @@ function TripDetails({ booking }) {
     },
     {
       title: "Pickup & drop",
+      icon: <MapPin size={18} />,
       rows: [
         ["Pickup", `${formatTime(trip.pickupTime)}, ${trip.pickupLocation}`],
         ["Drop", `${formatTime(trip.dropTime)}, ${trip.dropLocation}`],
@@ -301,6 +485,7 @@ function TripDetails({ booking }) {
     },
     {
       title: "Booking",
+      icon: <Ticket size={18} />,
       rows: [
         ["Travelers", booking.travelers],
         ["Total price", money(booking.amount)],
@@ -375,9 +560,7 @@ function TripDetails({ booking }) {
           </div>
         )}
 
-        <Link to={`/trips/${trip._id}`} className={styles.btn}>
-          View full trip details
-        </Link>
+
       </div>
     </section>
   );
@@ -398,10 +581,10 @@ function EmptyState() {
         <div className={styles.emptyArt}>
           <div className={styles.emptySun} />
           <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-            <polygon points="0,220 0,140 90,70 160,130 250,40 340,130 400,100 400,220" fill="#2f6b8a" />
+            <polygon points="0,220 0,140 90,70 160,130 250,40 340,130 400,100 400,220" fill="#1c6f86" />
             <polygon points="250,40 226,72 242,66 252,82 262,66 278,72" fill="#fff" />
-            <path d="M0 220 V170 Q200 140 400 175 V220 Z" fill="#142b3b" />
-            <path d="M160 220 C160 196 250 198 228 170 C214 154 190 160 204 144 L212 144 C196 160 240 158 252 172 C272 196 226 200 238 220 Z" fill="#c49a55" />
+            <path d="M0 220 V170 Q200 140 400 175 V220 Z" fill="#0a2030" />
+            <path d="M160 220 C160 196 250 198 228 170 C214 154 190 160 204 144 L212 144 C196 160 240 158 252 172 C272 196 226 200 238 220 Z" fill="#c8a35a" />
           </svg>
         </div>
 
@@ -411,7 +594,7 @@ function EmptyState() {
             Your next adventure is one booking away. Once you book, your trips, pickup details and
             guide will show up right here.
           </p>
-          <Link to="/package" className={styles.btn}>
+          <Link to={BROWSE_PAGE} className={styles.btn}>
             Browse upcoming trips
           </Link>
         </div>
@@ -431,7 +614,7 @@ function EmptyState() {
   );
 }
 
-// ---------- Settings drawer ----------
+// ---------- Account settings drawer ----------
 
 // Name preview only. Nothing is sent to the server.
 function ProfileForm({ initialName, onPreviewName }) {
@@ -454,6 +637,11 @@ function ProfileForm({ initialName, onPreviewName }) {
     reset({ fullName: updatedName });
   }
 
+  function handleCancel() {
+    reset({ fullName: initialName });
+    setNotice("");
+  }
+
   return (
     <section className={styles.drawerSection} aria-labelledby="edit-profile-title">
       <div className={styles.sectionTitle}>
@@ -463,8 +651,8 @@ function ProfileForm({ initialName, onPreviewName }) {
 
       <form className={styles.form} onSubmit={handleSubmit(handlePreview)} noValidate>
         <div className={styles.namePreview} aria-hidden="true">
-          <span className={styles.previewAvatar}>{getInitials(typedName) || "T"}</span>
-          <div>
+          <span className={styles.avatar}>{getInitials(typedName) || "T"}</span>
+          <div className={styles.identity}>
             <strong>{typedName || "Your name"}</strong>
             <span>How your name will look on this dashboard</span>
           </div>
@@ -486,9 +674,14 @@ function ProfileForm({ initialName, onPreviewName }) {
           Name changes are previews only and are not saved to your account.
         </p>
 
-        <button type="submit" className={styles.primaryButton}>
-          Preview name change
-        </button>
+        <div className={styles.buttonRow}>
+          <button type="submit" className={styles.primaryButton}>
+            Preview name
+          </button>
+          <button type="button" className={styles.secondaryButton} onClick={handleCancel}>
+            Cancel
+          </button>
+        </div>
 
         {notice && (
           <p className={styles.formNotice} role="status">
@@ -527,7 +720,7 @@ function PasswordForm() {
 
       if (res.data.success) {
         toast.success("Password updated successfully!");
-        reset({ currentPassword: "", newPassword: "", confirmPassword: "" });
+        reset();
       } else {
         setPasswordError(res.data.message || "Failed to update password");
         toast.error(res.data.message || "Failed to update password");
@@ -542,6 +735,11 @@ function PasswordForm() {
     } finally {
       setIsChanging(false);
     }
+  }
+
+  function handleCancel() {
+    reset();
+    setPasswordError("");
   }
 
   return (
@@ -570,6 +768,9 @@ function PasswordForm() {
           registration={register("newPassword", {
             required: "Please enter a new password.",
             minLength: { value: 8, message: "Password must be at least 8 characters." },
+            validate: (value, formValues) =>
+              value !== formValues.currentPassword ||
+              "New password must be different from the current one.",
           })}
         />
         <Field
@@ -592,9 +793,14 @@ function PasswordForm() {
             {passwordError}
           </p>
         )}
-        <button type="submit" className={styles.primaryButton} disabled={isChanging}>
-          {isChanging ? "Updating..." : "Change password"}
-        </button>
+        <div className={styles.buttonRow}>
+          <button type="submit" className={styles.primaryButton} disabled={isChanging}>
+            {isChanging ? "Updating..." : "Change password"}
+          </button>
+          <button type="button" className={styles.secondaryButton} onClick={handleCancel}>
+            Cancel
+          </button>
+        </div>
       </form>
     </section>
   );
@@ -607,10 +813,8 @@ function SettingsDrawer({
   tripCount,
   loading,
   selected,
-  logoutError,
   onPreviewName,
   onCancelTrip,
-  onLogout,
   onClose,
 }) {
   // Close on Escape and stop the page behind from scrolling while the drawer is open.
@@ -646,18 +850,15 @@ function SettingsDrawer({
         aria-labelledby="settings-title"
       >
         <div className={styles.drawerHeader}>
-          <div>
-            <span className={styles.drawerEyebrow}>PACK&amp;GO ACCOUNT</span>
-            <h2 id="settings-title">Settings</h2>
-          </div>
+          <h2 id="settings-title">Account settings</h2>
           <button
             type="button"
-            className={styles.drawerClose}
+            className={styles.iconButton}
             onClick={onClose}
             aria-label="Close settings"
             autoFocus
           >
-            ×
+            <X size={20} />
           </button>
         </div>
 
@@ -735,11 +936,6 @@ function SettingsDrawer({
               </p>
             )}
           </section>
-
-          {logoutError && <p className={styles.errorText}>{logoutError}</p>}
-          <button type="button" className={styles.logoutButton} onClick={onLogout}>
-            Log out
-          </button>
         </div>
       </aside>
     </div>
@@ -751,24 +947,19 @@ function SettingsDrawer({
 export default function Dashboard() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
+  const logout = useAuthStore((state) => state.logout);
   const { bookings, selectedId, setSelectedId, loading, needsLogin, error, cancelLocally } =
     useBookings();
 
-  const [logoutError, setLogoutError] = useState("");
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profilePreviewName, setProfilePreviewName] = useState("");
 
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
-  // Log out and return to the login page.
+  // The store's logout calls the API and clears the saved user, then we go to the login page.
   async function handleLogout() {
-    try {
-      await apiUsers.post(LOGOUT_API);
-      navigate(LOGIN_PAGE);
-    } catch (err) {
-      console.log(err);
-      setLogoutError("We could not log you out. Please try again.");
-    }
+    await logout();
+    navigate(LOGIN_PAGE);
   }
 
   const selected = bookings.find((b) => b._id === selectedId);
@@ -786,67 +977,74 @@ export default function Dashboard() {
   ];
 
   return (
-    <>
-      <Navbar />
-      <main className={styles.page}>
-        {!needsLogin && (
-          <PageHeader
-            firstName={displayName.split(/\s+/)[0]}
-            stats={stats}
-            loading={loading}
-            settingsOpen={settingsOpen}
-            onOpenSettings={() => setSettingsOpen(true)}
-          />
-        )}
+    <div className={styles.app}>
+      {!needsLogin && (
+        <Sidebar
+          displayName={displayName}
+          email={user?.email}
+          settingsOpen={settingsOpen}
+          onOpenSettings={() => setSettingsOpen(true)}
+          onLogout={handleLogout}
+        />
+      )}
 
-        {settingsOpen && (
-          <SettingsDrawer
-            user={user}
-            displayName={displayName}
-            previewName={profilePreviewName}
-            tripCount={bookings.length}
-            loading={loading}
-            selected={selected}
-            logoutError={logoutError}
-            onPreviewName={setProfilePreviewName}
-            onCancelTrip={cancelLocally}
-            onLogout={handleLogout}
-            onClose={closeSettings}
-          />
-        )}
+      <div className={styles.content}>
+        <main className={styles.page}>
+          {!needsLogin && (
+            <PageHeader
+              firstName={displayName.split(/\s+/)[0]}
+              stats={stats}
+              loading={loading}
+            />
+          )}
 
-        {loading && (
-          <div className={styles.layout} aria-busy="true" aria-label="Loading your trips">
-            <div className={`${styles.skeleton} ${styles.skeletonSide}`} />
-            <div className={`${styles.skeleton} ${styles.skeletonMain}`} />
-          </div>
-        )}
+          {settingsOpen && (
+            <SettingsDrawer
+              user={user}
+              displayName={displayName}
+              previewName={profilePreviewName}
+              tripCount={bookings.length}
+              loading={loading}
+              selected={selected}
+              onPreviewName={setProfilePreviewName}
+              onCancelTrip={cancelLocally}
+              onClose={closeSettings}
+            />
+          )}
 
-        {needsLogin && (
-          <div className={styles.message}>
-            <h1>Please log in</h1>
-            <p>Log in to see your booked trips.</p>
-            <Link to={LOGIN_PAGE} className={styles.btn}>
-              Go to login
-            </Link>
-          </div>
-        )}
+          {loading && (
+            <div className={styles.layout} aria-busy="true" aria-label="Loading your trips">
+              <div className={`${styles.skeleton} ${styles.skeletonSide}`} />
+              <div className={`${styles.skeleton} ${styles.skeletonMain}`} />
+            </div>
+          )}
 
-        {error && (
-          <div className={styles.message} role="alert">
-            {error}
-          </div>
-        )}
+          {needsLogin && (
+            <div className={styles.message}>
+              <h1>Please log in</h1>
+              <p>Log in to see your booked trips.</p>
+              <Link to={LOGIN_PAGE} className={styles.btn}>
+                Go to login
+              </Link>
+            </div>
+          )}
 
-        {ready && bookings.length === 0 && <EmptyState />}
+          {error && (
+            <div className={styles.message} role="alert">
+              {error}
+            </div>
+          )}
 
-        {ready && selected && (
-          <div className={styles.layout}>
-            <TripList bookings={bookings} selectedId={selectedId} onSelect={setSelectedId} />
-            <TripDetails booking={selected} />
-          </div>
-        )}
-      </main>
-    </>
+          {ready && bookings.length === 0 && <EmptyState />}
+
+          {ready && selected && (
+            <div className={styles.layout}>
+              <TripList bookings={bookings} selectedId={selectedId} onSelect={setSelectedId} />
+              <TripDetails booking={selected} />
+            </div>
+          )}
+        </main>
+      </div>
+    </div>
   );
 }

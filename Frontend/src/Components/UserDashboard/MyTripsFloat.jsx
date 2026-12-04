@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
+import { Luggage } from "lucide-react";
 import apiBooking from "../../apis/apiBooking";
 import styles from "./Mytripsfloat.module.css";
 
@@ -22,7 +23,7 @@ export default function MyTripsFloat() {
   const [running, setRunning] = useState(false); // is a trip happening right now?
 
   // Ask the backend. If the user is logged in we get their bookings back,
-  // if not we get an error and the button stays hidden.
+  // if not we get a 401 and the button stays hidden.
   // It runs again when the page changes, so it shows up right after login.
   useEffect(() => {
     let cancelled = false;
@@ -32,6 +33,8 @@ export default function MyTripsFloat() {
         const res = await apiBooking.get("/get");
         if (cancelled) return;
 
+        // A booking with a missing trip, a bad date or no duration gives NaN here,
+        // and "NaN > now" is false, so it is skipped automatically.
         const now = new Date();
         const active = (res.data.bookings || []).filter((b) => {
           if (!b.trip || b.status === "cancelled") return false;
@@ -43,8 +46,10 @@ export default function MyTripsFloat() {
         setActiveCount(active.length);
         setRunning(active.some((b) => new Date(b.trip.date) <= now));
       } catch (err) {
-        if (!cancelled) setLoggedIn(false);
-        console.log(err)
+        // Hide the button only when the user is really logged out.
+        // A network error or a server error should not hide it.
+        const status = err.response?.status;
+        if (!cancelled && (status === 401 || status === 403)) setLoggedIn(false);
       }
     }
 
@@ -56,31 +61,19 @@ export default function MyTripsFloat() {
 
   if (!loggedIn || HIDE_ON.includes(pathname)) return null;
 
+  const label = running ? "Trip in progress" : "Dashboard";
+
   return (
     <Link
       to={DASHBOARD_PAGE}
       className={styles.float}
-      aria-label={activeCount > 0 ? `Dashboard, ${activeCount} active` : "Dashboard"}
+      aria-label={activeCount > 0 ? `${label}, ${activeCount} active` : label}
     >
       <span className={running ? `${styles.icon} ${styles.live}` : styles.icon}>
-        {/* Suitcase icon */}
-        <svg
-          width="20"
-          height="20"
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M9 7V5a2 2 0 012-2h2a2 2 0 012 2v2" />
-          <path d="M3 13h18" />
-        </svg>
+        <Luggage size={20} />
       </span>
 
-      <span className={styles.text}>{running ? "Trip in progress" : "Dashboard"}</span>
+      <span className={styles.text}>{label}</span>
 
       {activeCount > 0 && <span className={styles.badge}>{activeCount}</span>}
     </Link>
