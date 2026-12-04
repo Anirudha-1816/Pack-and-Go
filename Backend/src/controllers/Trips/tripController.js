@@ -1,6 +1,7 @@
 import cloudinary from '../../configs/cloudinary.js';
 import statusCode from "../../utils/statusCodes.js";
 import Trip from "../../models/components/tripModel.js";
+import OperatorTrip from "../../models/components/operatorTripModel.js";
 import { publicTripFilter } from "../../constants/tripConstants.js";
 // Makes a 400 error that your error middleware understands
 const badRequest = (message) => {
@@ -147,7 +148,23 @@ const isTripPubliclyVisible = (trip) => {
 
 export const getTripById = async (req, res, next) => {
   try {
-    const trip = await Trip.findById(req.params.id);
+    let trip = await Trip.findById(req.params.id);
+
+    // Fall back to operator-created custom packages (OperatorTrip collection)
+    if (!trip) {
+      const operatorTrip = await OperatorTrip.findById(req.params.id);
+      if (
+        !operatorTrip ||
+        operatorTrip.status !== "approved" ||
+        operatorTrip.isActive === false ||
+        operatorTrip.isDeleted === true
+      ) {
+        const error = new Error("Trip not found.");
+        error.status = statusCode.NOT_FOUND;
+        return next(error);
+      }
+      trip = operatorTrip;
+    }
 
     // Public API: only show active, approved trips (tolerant of old documents)
     if (!trip || !isTripPubliclyVisible(trip)) {
