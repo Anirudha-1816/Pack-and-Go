@@ -42,6 +42,7 @@ This document describes the current system as implemented.
 - Session maintained via secure, HTTP-only cookie (separate from traveler/admin cookies).
 - Can sign out.
 - Can view logged-in devices/sessions in settings popup.
+- Creates trips via 3-step form; submitted trips require admin approval before travelers can book them.
 
 **Admin**
 - Signs in with email and password (pre-created admin account).
@@ -81,10 +82,17 @@ This document describes the current system as implemented.
 - On approve: a copy is published to the public `Trip` collection (status `approved`, `isActive: true`) and the original `OperatorTrip` gets `approvedTrip` linking to that copy. Travelers can now discover and book it.
 - On reject: operator sees the rejection reason in their dashboard; the trip stays in `rejected` status and is never shown publicly.
 
+**Booking Operator-Created Trips**
+- Approved operator trips (via `OperatorTrip` with `status: "approved"` and `isActive: true`) are bookable by travelers.
+- The booking flow resolves the `OperatorTrip` to its published `Trip` copy via the `approvedTrip` reference.
+- All standard booking validations apply: trip must be active, not deleted, and future-dated.
+- Payment flow uses the published `Trip` copy's `pricePerHead` for the payment amount snapshot.
+
 ### 3.3 Bookings & Payments
 
 **Booking Flow**
 - Signed-in traveler selects trip and number of travelers.
+- Trip can be an admin-created `Trip` or an approved operator-created `OperatorTrip` (resolved to its published `Trip` copy via `approvedTrip`).
 - Server calculates total from stored `pricePerHead` (never trusts client-sent price).
 - Booking snapshot stores: trip, traveler count, amount (in paise), currency (INR), timestamps.
 - Stripe Checkout session created; traveler redirected to Stripe.
@@ -106,15 +114,15 @@ This document describes the current system as implemented.
 - Sees all bookings across all trips with traveler details, payment status, booking status.
 
 **Operator View**
-- Sees bookings only for their own trips (both admin-created `Trip` and operator-created `OperatorTrip` that are approved).
+- Sees bookings for their own trips: approved operator-created trips (resolved to published `Trip` copy) and any admin-created trips assigned to them.
 - Passenger list per trip with traveler name, phone, seats, payment status, booked date.
 - Check-in button for upcoming/running trips (tracks checked-in travelers).
 
 ### 3.4 Operator Dashboard
 
 - **Overview**: Greeting, next trip card (countdown or "running now"), KPIs (active trips, travelers booked, completed trips, rating), upcoming trips list, availability toggle, profile card.
-- **My Trips**: Filterable list (upcoming/running/completed/all) with traveler counts, status badges, "View passenger list" action.
-- **My Bookings**: Trip selector dropdown → passenger list with check-in functionality, payment status badges, booking dates.
+- **My Trips**: Filterable list (upcoming/running/completed/all) with traveler counts, status badges, "View passenger list" action. Trips show status: `pending` (awaiting admin approval), `approved` (bookable by travelers), `rejected` (with reason).
+- **My Bookings**: Trip selector dropdown → passenger list with check-in functionality, payment status badges, booking dates. Shows bookings for approved operator trips (via published `Trip` copy) and assigned admin trips.
 - **Availability Toggle**: Operator sets themselves available/unavailable for new trip assignments.
 - **Profile**: Shows name, email, phone, location, experience, status, profile image.
 - **Logout**: Clears cookie and redirects to login.
@@ -214,6 +222,16 @@ Backend API documented in Swagger UI at **`/api-docs`** on the backend host (e.g
 | `POST` | `/admin/operator-trips/:id/approve` | Admin | Approve operator trip → publishes copy to public `Trip` collection. |
 | `POST` | `/admin/operator-trips/:id/reject` | Admin | Reject operator trip (requires `rejectionReason` ≥ 10 chars). |
 
+### 8.2 Payment Endpoints (Trip Booking)
+
+The payment service supports booking both admin-created trips (in `Trip` collection) and approved operator-created trips (in `OperatorTrip` collection, resolved via `approvedTrip` to published `Trip` copy).
+
+| Method | Path | Auth | Description |
+|--------|------|------|-------------|
+| `POST` | `/payments/create-checkout` | Traveler | Create or resume Stripe Checkout session for a trip (admin `Trip` or approved `OperatorTrip`). Body: `tripId`, `travelers`. |
+| `GET` | `/payments/status/:bookingId` | Traveler | Get payment status for a booking (own bookings only). |
+| `POST` | `/payments/webhook` | Stripe | Stripe webhook endpoint (signed, raw body) for `checkout.session.completed`, `checkout.session.expired`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed`. |
+
 ## 9. Not Included in Current Version
 
 - Trip reviews and ratings from travelers
@@ -266,3 +284,8 @@ Backend API documented in Swagger UI at **`/api-docs`** on the backend host (e.g
 | `GET` | `/operator/sessions` | Operator | List active device sessions |
 | `DELETE` | `/operator/sessions/:id` | Operator | Revoke specific session |
 
+### 10.6 Operator Trip Booking Support (v2.1)
+- Payment service updated to resolve operator-created trips (`OperatorTrip`) to their published `Trip` copy via `approvedTrip` reference
+- Travelers can now book approved operator trips through the standard checkout flow
+- All booking validations (active, future-dated, not deleted) apply to the resolved `Trip` copy
+- Payment amount snapshots use the published `Trip` copy's `pricePerHead`

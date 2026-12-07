@@ -10,6 +10,7 @@
 import mongoose from "mongoose";
 import Bookings from "../models/Bookings/bookingModel.js";
 import Trip from "../models/components/tripModel.js";
+import OperatorTrip from "../models/components/operatorTripModel.js";
 import { getClientUrl, getStripe, getStripeWebhookSecret } from "../configs/stripe.js";
 import paymentError from "../utils/payments/paymentError.js";
 import statusCode from "../utils/statusCodes.js";
@@ -176,12 +177,33 @@ const getOpenCheckout = async (stripe, booking) => {
 export const createStripeCheckoutSession = async (userId, body) => {
   // Step 1: validate the user and the browser-selected trip and traveler count.
   const input = validateCreatePayment(userId, body);
-  const trip = await Trip.findById(input.tripId);
 
+  // Admin-created trips live in the Trip collection.
+  // Operator-created custom packages live in OperatorTrip and, once approved,
+  // are copied to Trip with their public _id saved in approvedTrip.
+  let trip = await Trip.findById(input.tripId);
 
   if (!trip) {
-    throw paymentError("Trip not found.", statusCode.NOT_FOUND);
+    const operatorTrip = await OperatorTrip.findById(input.tripId);
+    if (!operatorTrip) {
+      throw paymentError("Trip not found.", statusCode.NOT_FOUND);
+    }
+    if (operatorTrip.status !== "approved") {
+      throw paymentError("This package is not approved yet.", statusCode.GONE);
+    }
+    if (operatorTrip.isActive === false) {
+      throw paymentError("This package is not available.", statusCode.GONE);
+    }
+    if (!operatorTrip.approvedTrip) {
+      throw paymentError("This package is not published for booking yet.", statusCode.GONE);
+    }
+    // Use the public Trip copy created when the operator trip was approved.
+    trip = await Trip.findById(operatorTrip.approvedTrip);
+    if (!trip) {
+      throw paymentError("Published trip not found.", statusCode.NOT_FOUND);
+    }
   }
+
   if (trip.isActive === false) {
     throw paymentError("This trip is not available.", statusCode.GONE);
   }
