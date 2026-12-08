@@ -131,7 +131,7 @@ src/
 ├── routes/         # AppRoutes, ProtectedRoute
 ├── Stores/         # authStore.js (Zustand)
 ├── Utils/          # AuthLoading, NetworkStatus, NotFound
-├── sections/       # Hero, Destinations, CallToAction, SuccessFullTrips  ← DUPLICATES Components/
+├── sections/       # Hero, Destinations,  SuccessFullTrips  ← DUPLICATES Components/
 ├── config/         # pwa.config.js
 └── App.jsx, main.jsx
 ```

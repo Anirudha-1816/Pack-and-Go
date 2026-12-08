@@ -80,7 +80,7 @@ app.post(
 
 app.use(express.json())
 
-
+  
 app.use('/users',userRouter)
 app.use('/components',componentRouter)
 app.use('/feedback',feedbackRouter)
@@ -95,6 +95,7 @@ app.use('/api/payments',paymentRouter)
 app.use('/operator/trips', operatorTripRouter)
 app.use('/operator',operatorsRouter)
 app.use('/', adminSettingsRouter)
+
 
 
 app.use(errorMiddleWare)

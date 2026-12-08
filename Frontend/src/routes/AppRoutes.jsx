@@ -11,7 +11,6 @@ import Hero from "../sections/Hero/heroSection";
 import HeroSlider from "../sections/Hero/HeroSlider";
 import AboutHero from "../Components/AboutUs/AboutHero";
 import NotFound from "../Utils/notFound/NotFound";
-import CallToAction from "../sections/CallToAction";
 import FeedbackSection from "../sections/FeedBacks/FeedbackSection";
 
 
@@ -55,7 +54,6 @@ function Home() {
       <Navbar />
       <Hero />
       <Reveal><AboutHero /></Reveal>
-      <Reveal><CallToAction /></Reveal>
       <Reveal><HeroSlider /></Reveal>
       <Reveal><FeedbackSection /></Reveal>
       <Footer />
