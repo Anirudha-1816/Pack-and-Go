@@ -7,18 +7,18 @@ const AboutHero = () => {
     
 const heroCards = [
   {
-    title: "A guide on every trip",
-    text: "Each trip has an assigned guide, so you always know who to call.",
+    title: "Guides and hosts who know the plan",
+    text: "Each curated trip has a guide, and event listings show who is hosting.",
     style: styles.heroWhite,
   },
   {
-    title: "Clear pickup and drop",
-    text: "Time and place are shown before you book. No surprises on the day.",
+    title: "Clear before you commit",
+    text: "Trip pickup details and experience locations and timings are shown before booking.",
     style: styles.heroGreen,
   },
   {
-    title: "Pay online, per person",
-    text: "Pick a per-head, group of 2 or group of 4 price and pay in one go.",
+    title: "Transparent participation prices",
+    text: "Review the available price, capacity, and booking terms before you pay.",
     style: styles.heroOrange,
   },
 ];
@@ -29,11 +29,11 @@ const heroCards = [
 
           <section className={styles.hero}>
             <div className={styles.heroText}>
-              <h1>Group trips, without the group chat chaos.</h1>
+              <h1>Shared journeys, made simple.</h1>
               <p>
-                Pack&amp;Go is a group travel booking platform. Pick a trip, see the
-                full plan, book your seat and pay online. We handle the rest, with a
-                guide on every journey.
+                Pack&amp;Go helps you discover trips, local experiences, events, and
+                activities. Review the plan, see the details, and book the experience
+                that fits your journey.
               </p>
               <Link to="/know-us" className={styles.btn}>
                 Know More

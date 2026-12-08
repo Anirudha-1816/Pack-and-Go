@@ -61,15 +61,15 @@ export default function HeroSlider() {
       <div className={styles.emptyContent}>
         <span className={styles.emptyTag}>
           <span className={styles.emptyDot} />
-          New trips coming soon
+          New journeys coming soon
         </span>
 
         <h2 className={styles.emptyTitle}>
-          No trips on the road <span>right now</span>
+          No trips or experiences <span>right now</span>
         </h2>
 
         <p className={styles.emptyDescription}>
-          New group trips will show up here as soon as they are added.
+          New trips and experiences will appear here as they become available.
         </p>
 
         <div className={styles.emptyActions}>

@@ -474,7 +474,7 @@ export default function ManagePackages() {
             to={ADD_PAGE}
             className="inline-flex h-11 items-center rounded-[10px] bg-[#0f3d2a] px-5 text-[15px] font-semibold text-white transition hover:bg-[#0a2b1e] focus-visible:outline focus-visible:outline-[3px] focus-visible:outline-offset-2 focus-visible:outline-[#ff7a1a]"
           >
-            Add new package
+            Add trip or experience
           </Link>
         </header>
 

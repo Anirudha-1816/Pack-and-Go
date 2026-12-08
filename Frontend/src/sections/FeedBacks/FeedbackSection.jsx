@@ -132,13 +132,13 @@ export default function FeedbackSection({ onAddFeedback, onSeeAll, onTripClick }
   const trip = trips[currentIndex];
   const hasManyTrips = trips.length > 1;
   const message =
-    error || (!isLoading && trips.length === 0 ? "No feedback yet. Be the first to share your trip!" : "");
+    error || (!isLoading && trips.length === 0 ? "No reviews yet. Be the first to share your experience!" : "");
 
   return (
     <section id="feedback" className={`fb-section ${isDragging ? "is-dragging" : ""}`}>
       {/* Top row: title + actions */}
       <header className="fb-header">
-        <h2 className="fb-title">What they say about us </h2>
+        <h2 className="fb-title">Traveler reviews</h2>
 
         <div className="fb-header-actions">
           {hasManyTrips && (
@@ -152,7 +152,7 @@ export default function FeedbackSection({ onAddFeedback, onSeeAll, onTripClick }
             </>
           )}
           <button className="fb-add-btn" onClick={onAddFeedback}>
-            + Add your feedback
+            + Share your experience
           </button>
         </div>
       </header>

@@ -13,8 +13,8 @@ import {
 
 const adminNavigation = [
   { to: "/admin", label: "Dashboard", Icon: FaTachometerAlt, end: true },
-  { to: "/admin/add-package", label: "Add package", Icon: FaPlus },
-  { to: "/admin-managePackages", label: "Manage packages", Icon: FaSuitcaseRolling },
+  { to: "/admin/add-package", label: "Add trip or experience", Icon: FaPlus },
+  { to: "/admin-managePackages", label: "Manage trips", Icon: FaSuitcaseRolling },
   { to: "/admin/bookings", label: "Bookings", Icon: FaCalendarCheck },
   { to: "/admin/operator-requests", label: "Operator requests", Icon: FaUsers },
   { to: "/admin/operator-trips", label: "Operator trips", Icon: FaClipboardList },

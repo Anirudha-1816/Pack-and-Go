@@ -310,7 +310,7 @@ export default function NotFound() {
 
         <div className="nf-actions nf-rise" style={{ "--d": "1.5s" }}>
           <a href="/" className="nf-btn nf-btn--dark">Back to home</a>
-          <a href="/trips" className="nf-btn nf-btn--sun">Browse trips</a>
+          <a href="/" className="nf-btn nf-btn--sun">Operator overview</a>
         </div>
       </div>
     </main>

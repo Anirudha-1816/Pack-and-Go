@@ -16,6 +16,7 @@ import SocialEventsForm from "./components/Sections/SocialEventsForm";
 import NotFound from "./utils/NotFound";
 import useAuthStore from "./Stores/authStore";
 import SettingsModal from "./components/Settings/SettingsModal";
+import AuthLoading from "./utils/AuthLoading";
 
 // Decide where the operator should go
 function OperatorEntry() {
@@ -26,7 +27,7 @@ function OperatorEntry() {
   const isLoading = useAuthStore((state) => state.isLoading);
 
   if (isLoading) {
-    return <div>Checking your session...</div>;
+    return <AuthLoading />;
   }
 
   if (isAuthenticated && user) {

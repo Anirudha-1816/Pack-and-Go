@@ -6,6 +6,10 @@
 
 ---
 
+## Implementation status — 2026-12-08
+
+The frontend content has been transformed across the user, admin, and operator portals while preserving existing routes, components, APIs, state, styling, and booking logic. The implementation focuses on consistent discovery and experience terminology and does not add unsupported features.
+
 ## 1. PROJECT OVERVIEW
 
 ### Current Product Positioning (As Implemented in Frontend)

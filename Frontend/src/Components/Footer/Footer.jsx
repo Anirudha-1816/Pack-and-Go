@@ -80,8 +80,7 @@ export default function Footer() {
             </span>
           </Link>
           <p className={styles.tagline}>
-            Group trips made easy. Pick a trip, book your seat and travel with a
-            guide.
+            Discover trips, local experiences, and events. Find a plan and take part in it.
           </p>
 
           <div className={styles.socials}>
@@ -110,7 +109,7 @@ export default function Footer() {
         {/* 3. Upcoming trips (hidden if there are none) */}
         {trips.length > 0 && (
           <div>
-            <h3>Upcoming trips</h3>
+            <h3>Upcoming journeys</h3>
             <ul className={styles.list}>
               {trips.map((t) => (
                 <li key={t._id} className={styles.trip}>

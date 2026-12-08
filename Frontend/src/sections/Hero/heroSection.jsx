@@ -16,23 +16,22 @@ export default function Hero() {
         <div className={styles.text}>
           <p className={styles.eyebrow}>
             <span aria-hidden="true" />
-            Small-group journeys, thoughtfully planned
+            Thoughtfully planned journeys for every traveler
           </p>
           <h1 className={styles.title}>
-            Don't Stay In.
-             
-            <span className={styles.go}>Get Out.
+            Discover more.
+            <span className={styles.go}>Go together.
 </span>
           </h1>
 
           <p className={styles.desc}>
-            Find a planned group trip, choose your seat and book in a few taps.
-            Your itinerary and guide are part of the plan.
+            Explore trips, local experiences, and events happening around you.
+            Choose what interests you and make the booking in a few taps.
           </p>
 
           <div className={styles.buttons}>
             <button className={styles.primary} onClick={() => navigate("/package")}>
-              Browse trips
+              Explore trips & experiences
             </button>
             <button className={styles.ghost} onClick={() => navigate("/know-us")}>
               How it works
@@ -41,8 +40,8 @@ export default function Hero() {
 
           <ul className={styles.highlights} aria-label="What to expect">
             <li>Planned itineraries</li>
-            <li>Guides on every trip</li>
-            <li>Easy online booking</li>
+            <li>Guided trips and local hosts</li>
+            <li>Clear booking details</li>
           </ul>
 
           {/* The key makes the tag replay its slide-in animation on every change */}
@@ -52,8 +51,8 @@ export default function Hero() {
           <div className={styles.mapHeading}>
             <span className={styles.mapIcon} aria-hidden="true">↗</span>
             <div>
-              <span className={styles.mapKicker}>THE JOURNEY</span>
-              <strong>One route. A whole lot to see.</strong>
+              <span className={styles.mapKicker}>YOUR JOURNEY</span>
+              <strong>Many routes. A whole lot to discover.</strong>
             </div>
           </div>
           <svg className={styles.map} viewBox="0 0 500 400" aria-hidden="true">
@@ -83,7 +82,7 @@ export default function Hero() {
               </animateMotion>
             </circle>
           </svg>
-          <p className={styles.mapCaption}>Your next great story starts with a seat.</p>
+          <p className={styles.mapCaption}>Your next great story can begin with a trip or experience.</p>
         </div>
       </div>
     </section>

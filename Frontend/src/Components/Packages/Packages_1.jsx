@@ -80,11 +80,11 @@ function Packages() {
       {/* Top section */}
       <header className={styles.header}>
         <div>
-          <h1>Upcoming trips</h1>
+          <h1>Discover trips & experiences</h1>
           <p>
             {loading
-              ? "Finding trips for you..."
-              : `${upcoming.length} group trips are leaving soon. Pick one and grab your seat.`}
+                ? "Finding trips for you..."
+                : `${upcoming.length} upcoming trips are available. Review the plan and choose your place.`}
           </p>
         </div>
 

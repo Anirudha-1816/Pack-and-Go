@@ -18,7 +18,7 @@ const UpComingTrips = () => {
     <>
             <section className={styles.trips}>
           <div className={styles.tripsHead}>
-            <h2>Upcoming trips </h2>
+            <h2>Upcoming trips & experiences</h2>
           </div>
           {isLoading && <p>Loading upcoming trips...</p>}
           {isError && (

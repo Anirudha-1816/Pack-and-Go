@@ -13,7 +13,7 @@ import UpComingTrips from "./components/UpComingTrips";
 const kpis = [
   { label: "Revenue", value: "₹4.82L", trend: "+12%", up: true, icon: <FaRupeeSign /> },
   { label: "Bookings", value: "128", trend: "+8%", up: true, icon: <FaCalendarCheck /> },
-  { label: "Active packages", value: "24", trend: "+2", up: true, icon: <FaSuitcaseRolling /> },
+  { label: "Active trips & experiences", value: "24", trend: "+2", up: true, icon: <FaSuitcaseRolling /> },
   { label: "Avg. rating", value: "4.8", trend: "-0.1", up: false, icon: <FaStar /> },
 ];
 
@@ -21,14 +21,14 @@ const quickActions = [
   {
     to: "/admin/add-package",
     icon: <FaSuitcaseRolling />,
-    title: "Add a package",
-    description: "Create a new trip offering",
+    title: "Add a trip or experience",
+    description: "Create a new trip or hosted experience",
   },
   {
     to: "/admin-managePackages",
     icon: <FaSuitcaseRolling />,
-    title: "Manage packages",
-    description: "Update visibility and trip details",
+    title: "Manage trips",
+    description: "Update visibility and trip or experience details",
   },
   {
     to: "/admin/bookings",

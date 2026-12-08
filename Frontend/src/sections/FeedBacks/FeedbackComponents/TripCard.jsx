@@ -36,7 +36,7 @@ export default function TripCard({ trip, onClick }) {
         <p className="fb-trip-rating">
           <span className="fb-star on">★</span>
           {trip.averageRating}
-          <span className="fb-trip-count">from {trip.totalReviews} travellers</span>
+          <span className="fb-trip-count">from {trip.totalReviews} travelers</span>
         </p>
       </div>
     </article>

@@ -7,47 +7,47 @@ import AboutHero from "./AboutHero";
 
 const reasons = [
   {
-    title: "A guide on every trip",
-    text: "Each trip has an assigned guide, so you always know who to call.",
+    title: "Guides and hosts with local knowledge",
+    text: "Curated trips include guides, while events and activities show the host responsible for the experience.",
   },
   {
-    title: "The whole plan, up front",
-    text: "Roadmap, what is included, pickup and drop details: all on the trip page before you book.",
+    title: "The essential details up front",
+    text: "Review routes, inclusions, timing, location, capacity, pricing, and terms before you commit.",
   },
   {
-    title: "Pricing that is easy to read",
-    text: "Pay per person, or choose a group of 2 or a group of 4.",
+    title: "Clear pricing",
+    text: "See the price and available booking options clearly before completing payment.",
   },
   {
-    title: "Comfort you choose",
-    text: "Pick budget, deluxe or premium stays and travel where a trip offers them.",
+    title: "Options for different journeys",
+    text: "Choose between different trip styles and find local experiences suited to your interests.",
   },
   {
     title: "Terms in plain sight",
-    text: "Read the trip terms before you pay, not after.",
+    text: "Read the trip or experience terms before you pay, not after.",
   },
   {
-    title: "Book and pay online",
-    text: "Reserve your seat and pay online in a few taps.",
+    title: "Book and manage in one place",
+    text: "Reserve your place, complete available online payments, and keep booking details together.",
   },
 ];
 
 const values = [
   {
     title: "No surprises",
-    text: "What you read on the trip page is what you get on the road.",
+    text: "Timing, locations, inclusions, and booking terms should be clear before participation.",
   },
   {
-    title: "People first",
-    text: "Good trips come from good guides and a group that feels looked after.",
+    title: "Community first",
+    text: "Good journeys come from travelers, guides, hosts, and operators who look after each other.",
   },
   {
-    title: "Easy to join",
-    text: "Joining a group trip should take minutes, not twenty chat messages.",
+    title: "Join in minutes",
+    text: "Discover an opportunity, review the details, and book or participate with less friction.",
   },
 ];
 
-// Put your real numbers here. Delete the whole numbers section if you have none yet.
+// Replace these only when verified platform totals are available.
 const numbers = [
   { value: "40", label: "trips completed" },
   { value: "89+", label: "travelers on the road" },
@@ -76,7 +76,7 @@ function AboutUs() {
       {/* 2. Our story */}
       <section className={styles.story}>
         <div className={styles.inner}>
-          <h2 className={styles.sectionTitle}>Our story</h2>
+          <h2 className={styles.sectionTitle}>How we began</h2>
           <div className={styles.storyText}>
             <p>
               Planning a trip with a group usually starts the same way: a long
@@ -91,8 +91,10 @@ function AboutUs() {
               at the pickup point.
             </p>
             <p>
-              [YOUR FOUNDING STORY: who started Pack&amp;Go, where, and what made
-              you start. Two sentences.]
+              Today, Pack&amp;Go brings that simplicity to a wider range of travel
+              opportunities: planned trips, local experiences, events, and activities.
+              We aim to help people discover places, meet hosts and operators, and take
+              part in experiences with clear information before they join.
             </p>
           </div>
         </div>
@@ -101,7 +103,7 @@ function AboutUs() {
       {/* 3. Why travel with us */}
       <section className={styles.section}>
         <div className={styles.inner}>
-          <h2 className={styles.sectionTitle}>Why travel with us</h2>
+          <h2 className={styles.sectionTitle}>What Pack&Go offers</h2>
           <div className={styles.cards}>
             {reasons.map((item) => (
               <div key={item.title} className={styles.card}>
@@ -132,7 +134,7 @@ function AboutUs() {
       {/* 6. Team */}
       <section className={styles.section}>
         <div className={styles.inner}>
-          <h2 className={styles.sectionTitle}>The people behind your trip</h2>
+          <h2 className={styles.sectionTitle}>The people behind the platform</h2>
           
           <div className={styles.team}>
             {team.map((person, index) => (
@@ -165,13 +167,13 @@ function AboutUs() {
       {/* 7. Call to action */}
       <section className={styles.cta}>
         <div className={styles.inner}>
-          <h2>Ready for your next trip?</h2>
+          <h2>Ready for your next journey?</h2>
           <p>
-            See what is leaving soon and grab a seat. Questions first? Write to
-            us at [YOUR EMAIL] or call [YOUR PHONE].
+            Discover upcoming trips and experiences, or contact the team if you need
+            help choosing or managing a booking.
           </p>
           <Link to="/package" className={styles.btn}>
-            Browse upcoming trips
+            Explore trips & experiences
           </Link>
         </div>
       </section>

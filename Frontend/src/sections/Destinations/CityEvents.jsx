@@ -122,7 +122,7 @@ export default function Events({ events = [], user }) {
     <section className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
       <header className="mb-6">
         <h2 className="text-2xl font-semibold text-slate-900 sm:text-3xl">
-          {city ? `Events in ${city}` : "Events"}
+          {city ? `Local experiences & events in ${city}` : "Local experiences & events"}
         </h2>
         {city && (
           <p className="mt-1 text-sm text-slate-500">
@@ -133,9 +133,9 @@ export default function Events({ events = [], user }) {
       </header>
 
       {!city ? (
-        <EmptyState>Add your city to your profile to see events near you.</EmptyState>
+        <EmptyState>Add your city to your profile to discover local experiences near you.</EmptyState>
       ) : cityEvents.length === 0 ? (
-        <EmptyState>No events in {city} yet. Check back soon.</EmptyState>
+        <EmptyState>No experiences or events in {city} yet. Check back soon.</EmptyState>
       ) : (
         <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {cityEvents.map((event) => (

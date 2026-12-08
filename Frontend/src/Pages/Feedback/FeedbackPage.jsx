@@ -76,7 +76,7 @@ function WriteReviewModal({ open, onClose, onSubmit, loading }) {
         </button>
 
         <h2 className="mb-6 text-xl font-semibold text-slate-900">
-          {isEditing ? "Edit Your Review" : "Write a Review"}
+        {isEditing ? "Edit your experience review" : "Share an experience"}
         </h2>
 
         <form onSubmit={handleSubmit(onFormSubmit)} className="space-y-5">
@@ -174,7 +174,7 @@ function WriteReviewModal({ open, onClose, onSubmit, loading }) {
                   <Loader2 className="mr-2 h-4 w-4 animate-spin" />
                   Submitting...
                 </>
-              ) : "Submit Review"}
+              ) : "Submit experience review"}
             </button>
           </div>
         </form>

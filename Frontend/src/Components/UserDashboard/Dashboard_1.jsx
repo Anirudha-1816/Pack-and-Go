@@ -47,7 +47,7 @@ const STATUS_LABEL = {
 const NAV_LINKS = [
   { to: HOME_PAGE, label: "Home", icon: <House size={20} /> },
   { to: DASHBOARD_PAGE, label: "My trips", icon: <Luggage size={20} /> },
-  { to: BROWSE_PAGE, label: "Browse trips", icon: <Compass size={20} /> },
+  { to: BROWSE_PAGE, label: "Explore trips & experiences", icon: <Compass size={20} /> },
 ];
 
 // ---------- Helpers ----------
@@ -378,7 +378,7 @@ function PageHeader({ firstName }) {
     <header className={styles.header}>
       <div>
         <h1>Welcome back, {firstName} !</h1>
-        <p>Your trips, travel details and account at a glance.</p>
+        <p>Your trips, experiences, bookings, and account at a glance.</p>
       </div>
 
     </header>
@@ -589,7 +589,7 @@ function EmptyState() {
         </div>
 
         <div className={styles.emptyText}>
-          <h2>No trips booked yet</h2>
+          <h2>No trips or experiences booked yet</h2>
           <p>
             Your next adventure is one booking away. Once you book, your trips, pickup details and
             guide will show up right here.

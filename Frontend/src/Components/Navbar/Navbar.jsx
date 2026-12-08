@@ -31,7 +31,15 @@ export default function Navbar() {
   }, []);
 
   const logo = nav[0]?.logo;
-  const navItems = nav[0]?.navItems || [];
+  const navItems = (nav[0]?.navItems || []).map((item) => ({
+    ...item,
+    label:
+      item.label === "Singnup"
+        ? "Sign up"
+        : item.label === "Trips"
+          ? "Trips & experiences"
+          : item.label,
+  }));
 
   return (
     <header className={`${styles.header} ${scrolled ? styles.scrolled : ""} animate-slide-down`}>

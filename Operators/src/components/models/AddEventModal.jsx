@@ -89,7 +89,7 @@ export default function AddEventModal({ open, onClose }) {
         </button>
 
         <h2 id="add-event-title" className="pr-10 text-2xl font-semibold text-slate-900">
-          What are you hosting?
+          What would you like to offer?
         </h2>
         <p className="mt-1 text-sm text-slate-500">
           Pick a category and we will take you to the right form.

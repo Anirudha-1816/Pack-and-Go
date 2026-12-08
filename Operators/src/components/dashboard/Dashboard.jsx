@@ -39,12 +39,12 @@ const DAY = 86400000;
 
 const NAV_MAIN = [
   { key: "overview", label: "Overview", icon: FaThLarge },
-  { key: "trips", label: "My trips", icon: FaSuitcaseRolling },
+  { key: "trips", label: "My trips & experiences", icon: FaSuitcaseRolling },
   { key: "bookings", label: "My bookings", icon: FaClipboardList },
 ];
 
 const NAV_MORE = [
-  { id: "add", label: "Add Events", icon: FaPlusCircle },
+  { id: "add", label: "Add trip or experience", icon: FaPlusCircle },
   { id: "settings", label: "Settings", icon: FaCog }, // CHANGED: removed `to`, it opens the popup now
 ];
 
@@ -721,7 +721,7 @@ export default function OperatorDashboard() {
             <Switch
               on={available}
               onChange={() => setAvailable((prev) => !prev)}
-              label="Available for new trips"
+              label="Available for new trips & experiences"
             />
           </div>
         </header>
@@ -810,16 +810,16 @@ export default function OperatorDashboard() {
                 <Kpi
                   icon={<FaSuitcaseRolling />}
                   value={count("upcoming") + count("running")}
-                  label="Active trips"
+                  label="Active trips & experiences"
                   note="Upcoming and running"
                 />
                 <Kpi
                   icon={<FaUsers />}
                   value={travelersBooked}
                   label="Travelers booked"
-                  note="On your active trips"
+                  note="On your active trips & experiences"
                 />
-                <Kpi icon={<FaCalendarCheck />} value={count("completed")} label="Trips completed" />
+                <Kpi icon={<FaCalendarCheck />} value={count("completed")} label="Trips & experiences completed" />
                 <Kpi
                   icon={<FaStar />}
                   value={user?.rating?.average || 4.8}
@@ -832,7 +832,7 @@ export default function OperatorDashboard() {
               <div className={styles.gridSection}>
                 <section className={styles.cardSection}>
                   <div className={styles.sectionHeader}>
-                    <h2 className={styles.sectionHeaderTitle}>Your next trips</h2>
+                    <h2 className={styles.sectionHeaderTitle}>Your next trips & experiences</h2>
 
                     <button className={styles.sectionHeaderLink} onClick={() => setTab("trips")}>
                       See all
@@ -841,7 +841,7 @@ export default function OperatorDashboard() {
 
                   {activeTrips.length === 0 ? (
                     <p className={styles.mutedText} style={{ padding: "1.5rem 0", textAlign: "center" }}>
-                      No upcoming trips.
+                      No upcoming trips or experiences.
                     </p>
                   ) : (
                     <ul className={styles.tripList}>
@@ -877,15 +877,15 @@ export default function OperatorDashboard() {
                         <h3 className={styles.availabilityTitle}>Availability</h3>
                         <p className={styles.availabilityText}>
                           {available
-                            ? "You can take new trips."
-                            : "You are not taking new trips right now."}
+                            ? "You can offer new trips and experiences."
+                            : "You are not taking new bookings right now."}
                         </p>
                       </div>
 
                       <Switch
                         on={available}
                         onChange={() => setAvailable((prev) => !prev)}
-                        label="Available for new trips"
+                        label="Available for new trips & experiences"
                       />
                     </div>
                   </section>
@@ -927,9 +927,9 @@ export default function OperatorDashboard() {
           {tab === "trips" && (
             <div className={styles.stack}>
               <div>
-                <h1 className={styles.sectionTitle}>My trips</h1>
+                <h1 className={styles.sectionTitle}>My trips & experiences</h1>
                 <p className={styles.sectionSubtitle}>
-                  Events you created. New packages go live after admin approval.
+                  Trips and events you created. New offerings go live after admin approval.
                 </p>
               </div>
 
@@ -956,7 +956,7 @@ export default function OperatorDashboard() {
 
               {shownTrips.length === 0 ? (
                 <div className={styles.emptyCard}>
-                  No {tripFilter === "all" ? "" : tripFilter} trips to show.
+                  No {tripFilter === "all" ? "" : tripFilter} trips or experiences to show.
                 </div>
               ) : (
                 <div className={styles.tripsGrid}>
@@ -982,7 +982,7 @@ export default function OperatorDashboard() {
               <div className={styles.bookingHeader}>
                 <div>
                   <h1 className={styles.sectionTitle}>My bookings</h1>
-                  <p className={styles.sectionSubtitle}>Travelers who booked your trips.</p>
+                  <p className={styles.sectionSubtitle}>Travelers who booked your trips or experiences.</p>
                 </div>
 
                 {liveTrips.length > 0 && (

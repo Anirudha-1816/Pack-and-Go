@@ -250,7 +250,7 @@ export default function AuthPage({ signup = true }) {
       <main className={styles.page}>
         <div className={styles.card}>
           <h1 className={styles.title}>
-            {isSignup ? "Create your account" : "Welcome back"}
+            {isSignup ? "Create your Pack&Go account" : "Welcome back"}
           </h1>
 
           {/* Error notification */}
@@ -444,7 +444,7 @@ export default function AuthPage({ signup = true }) {
           <p className={styles.switch}>
             {isSignup
               ? "Already have an account?"
-              : "New to Pack&Go?"}{" "}
+              : "New to Pack&Go? Discover trips, events, and experiences."}{" "}
 
             <button type="button" onClick={switchMode}>
               {isSignup ? "Log in" : "Sign up"}

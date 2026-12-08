@@ -6,6 +6,10 @@
 
 ---
 
+## Implementation status — 2026-12-08
+
+The implemented copy now addresses the main homepage, About, navigation, event discovery, user dashboard, operator dashboard, and metadata gaps. Where the product does not yet implement a user-to-operator onboarding flow, direct event booking, social messaging, or cross-category reviews, the UI does not claim those capabilities. The existing trip and booking workflows remain intact.
+
 ## 1. HOMEPAGE / LANDING PAGE GAPS
 
 | # | Gap | Impact | Suggested Addition |

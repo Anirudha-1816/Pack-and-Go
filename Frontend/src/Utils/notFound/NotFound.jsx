@@ -305,12 +305,12 @@ export default function NotFound() {
           This page took a different route.
         </h2>
         <p className="nf-text nf-rise" style={{ "--d": "1.3s" }}>
-          The link may be broken, or the trip has been removed. Head back and pick another way.
+          The link may be broken, or the page may no longer be available. Head back and choose another journey.
         </p>
 
         <div className="nf-actions nf-rise" style={{ "--d": "1.5s" }}>
           <a href="/" className="nf-btn nf-btn--dark">Back to home</a>
-          <a href="/trips" className="nf-btn nf-btn--sun">Browse trips</a>
+          <a href="/" className="nf-btn nf-btn--sun">Explore Pack&Go</a>
         </div>
       </div>
     </main>

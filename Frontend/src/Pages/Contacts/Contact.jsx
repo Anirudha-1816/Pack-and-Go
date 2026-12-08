@@ -43,7 +43,7 @@ export default function Contact() {
           Tell us about your <span>plans</span> and problems.
         </h1>
         <p className={styles.text}>
-          Dreaming of a trip or stuck with a booking? Share it with us and our team will get back to you.
+          Planning a trip, joining an experience, or need help with a booking? Share the details and our team will get back to you.
         </p>
 
         <ul className={styles.info}>

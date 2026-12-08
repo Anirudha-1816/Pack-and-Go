@@ -122,7 +122,7 @@ function ReviewCard({ review }) {
           {review.verified && (
             <span
               className="inline-flex items-center gap-1 rounded-full bg-[#14633c] px-2.5 py-1 text-xs font-semibold text-white"
-              title="Verified booking"
+              title="Verified trip or experience"
             >
               <CheckCircle className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
               Verified

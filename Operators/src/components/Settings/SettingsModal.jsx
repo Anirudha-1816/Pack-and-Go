@@ -76,7 +76,7 @@ function Profile() {
     email: "shreetanu@gmail.com",
     phone: "+91 98765 43210",
     city: "Jaipur",
-    bio: "We run small group trips across Rajasthan.",
+    bio: "We host trips and experiences across Rajasthan.",
   });
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -115,11 +115,11 @@ function Notifications() {
   });
 
   const items = [
-    { key: "newBooking", label: "New booking", hint: "When someone books a seat on your trip" },
-    { key: "cancelled", label: "Booking cancelled", hint: "When a traveller cancels" },
+    { key: "newBooking", label: "New booking", hint: "When someone participates in a trip or experience you host" },
+    { key: "cancelled", label: "Booking cancelled", hint: "When a traveler cancels" },
     { key: "payment", label: "Payment received", hint: "When a payment reaches your account" },
-    { key: "message", label: "Traveller messages", hint: "When a traveller sends you a message" },
-    { key: "reminder", label: "Trip reminders", hint: "A day before each trip starts" },
+    { key: "message", label: "Traveler messages", hint: "When a traveler sends you a message" },
+    { key: "reminder", label: "Trip & experience reminders", hint: "Before each trip or experience starts" },
     { key: "offers", label: "Tips and offers", hint: "Updates from Pack&Go" },
   ];
 
@@ -159,8 +159,8 @@ function Availability() {
 
   return (
     <div>
-      <Heading title="Availability" hint="Set the days and hours travellers can reach you." />
-      <Row title="Available for new bookings" hint="Turn this off to pause bookings on all your trips.">
+      <Heading title="Availability" hint="Set the days and hours travelers can reach you." />
+      <Row title="Available for new trips & experiences" hint="Turn this off to pause bookings on your hosted offerings.">
         <Toggle checked={available} onChange={setAvailable} />
       </Row>
 
