@@ -6,6 +6,8 @@ import {
   FaSuitcaseRolling,
   FaArrowDown,
   FaArrowUp,
+  FaUserClock,
+  FaRoute
 } from "react-icons/fa";
 import styles from "./AdminDashboard.module.css";
 import UpComingTrips from "./components/UpComingTrips";
@@ -38,13 +40,13 @@ const quickActions = [
   },
   {
     to: "/admin/operator-requests ",
-    icon: <FaCalendarCheck />,
+    icon: <FaUserClock />,
     title: "Operators requests",
     description: "Review operator requests",
   },
   {
     to: "/admin/operator-trips",
-    icon: <FaCalendarCheck />,
+    icon: <FaRoute />,
     title: "Operator trips",
     description: "Review operator trips",
   }
