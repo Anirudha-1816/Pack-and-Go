@@ -1,12 +1,18 @@
-// Flow: booking API returns integer paise -> dashboard formats rupees for display.
+// Pack & Go — Traveler Dashboard
+// Booking amounts are stored by the API in integer paise and formatted as INR here.
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
 import {
+  ArrowRight,
+  ArrowUpRight,
   CalendarDays,
+  CheckCircle2,
+  Clock3,
   Compass,
+  CreditCard,
   Eye,
   EyeOff,
   House,
@@ -16,8 +22,12 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  PlaneTakeoff,
   Settings,
+  Sparkles,
   Ticket,
+  Users,
+  Wallet,
   X,
 } from "lucide-react";
 import useAuthStore from "../../Stores/authStore";
@@ -26,74 +36,104 @@ import apiBooking from "../../apis/apiBooking";
 import { getNav } from "../Navbar/api";
 import styles from "./Dashboard.module.css";
 
-// ---------- Settings ----------
+// -----------------------------------------------------------------------------
+// Configuration
+// -----------------------------------------------------------------------------
 
-const UPDATE_PASSWORD_API = `/update-password`;
+const UPDATE_PASSWORD_API = "/update-password";
 const LOGIN_PAGE = "/login";
 const DASHBOARD_PAGE = "/user-dashboard";
 const BROWSE_PAGE = "/package";
 const HOME_PAGE = "/";
-
-const DAY = 86400000;
+const DAY = 86_400_000;
 
 const STATUS_LABEL = {
   upcoming: "Upcoming",
-  running: "Running now",
+  running: "Happening now",
   completed: "Completed",
   cancelled: "Cancelled",
 };
 
-// Links shown in the sidebar (every one of these routes already exists)
 const NAV_LINKS = [
-  { to: HOME_PAGE, label: "Home", icon: <House size={20} /> },
-  { to: DASHBOARD_PAGE, label: "My trips", icon: <Luggage size={20} /> },
-  { to: BROWSE_PAGE, label: "Explore trips & experiences", icon: <Compass size={20} /> },
+  { to: HOME_PAGE, label: "Home", icon: <House size={19} /> },
+  { to: DASHBOARD_PAGE, label: "My journeys", icon: <Luggage size={19} /> },
+  { to: BROWSE_PAGE, label: "Explore trips", icon: <Compass size={19} /> },
 ];
 
-// ---------- Helpers ----------
+const TRIP_FILTERS = [
+  { value: "all", label: "All trips" },
+  { value: "upcoming", label: "Upcoming" },
+  { value: "running", label: "In progress" },
+  { value: "completed", label: "Completed" },
+  { value: "cancelled", label: "Cancelled" },
+];
 
-// Show a saved integer paise amount as a rupee price.
+// -----------------------------------------------------------------------------
+// Helpers
+// -----------------------------------------------------------------------------
+
+// API booking.amount is integer paise. Convert to rupees only for presentation.
 const money = (amount) =>
   new Intl.NumberFormat("en-IN", {
     style: "currency",
     currency: "INR",
     maximumFractionDigits: 2,
-  }).format(Number(amount || 0) / 100);
+  }).format(Number(amount ?? 0) / 100);
 
-const formatDate = (date, long = false) =>
-  new Date(date).toLocaleDateString("en-IN", {
+const formatDate = (date, long = false) => {
+  if (!date) return "Date not available";
+  const parsed = new Date(date);
+  if (Number.isNaN(parsed.getTime())) return "Date not available";
+
+  return parsed.toLocaleDateString("en-IN", {
     weekday: long ? "long" : undefined,
     day: "numeric",
     month: "short",
     year: "numeric",
   });
+};
 
-// "14:30" -> "2:30 PM"
 const formatTime = (time) => {
-  if (!time) return "";
-  const [hour, minute] = time.split(":");
+  if (!time || typeof time !== "string") return "";
+  const [rawHour, minute] = time.split(":");
+  const hour = Number(rawHour);
+  if (!Number.isFinite(hour) || !minute) return time;
   return `${hour % 12 || 12}:${minute} ${hour >= 12 ? "PM" : "AM"}`;
 };
 
-// Ask Cloudinary for a smaller picture so the dashboard loads less image data.
+// Request appropriately-sized Cloudinary images without changing the source asset.
 const small = (url, width) =>
   url && url.includes("/upload/")
     ? url.replace("/upload/", `/upload/w_${width},q_auto,f_auto/`)
     : url;
 
-// "Anirudha Sharma" -> "AS"
-const getInitials = (name) =>
-  name
+const getInitials = (name = "") =>
+  String(name)
+    .trim()
     .split(/\s+/)
+    .filter(Boolean)
     .slice(0, 2)
     .map((part) => part[0])
     .join("")
     .toUpperCase();
 
-// upcoming, running or completed
+const displayValue = (value) => {
+  if (value === null || value === undefined || value === "") return "Not provided";
+  return value;
+};
+
+const formatDuration = (duration) => {
+  const days = Number(duration);
+  if (!Number.isFinite(days) || days < 1) return "Duration unavailable";
+  return `${days} days · ${Math.max(0, days - 1)} nights`;
+};
+
 function getTripStatus(trip) {
   const start = new Date(trip.date);
-  const end = new Date(start.getTime() + trip.duration * DAY);
+  if (Number.isNaN(start.getTime())) return "upcoming";
+
+  const duration = Math.max(1, Number(trip.duration) || 1);
+  const end = new Date(start.getTime() + duration * DAY);
   const now = new Date();
 
   if (now < start) return "upcoming";
@@ -101,57 +141,87 @@ function getTripStatus(trip) {
   return "completed";
 }
 
-// Running trips first, then upcoming (soonest first), then completed (latest first)
+// Running trips first, upcoming trips next, completed trips newest first.
 function sortBookings(a, b) {
   const order = { running: 0, upcoming: 1, completed: 2, cancelled: 3 };
+  const statusDifference = order[a.tripStatus] - order[b.tripStatus];
+  if (statusDifference !== 0) return statusDifference;
 
-  if (order[a.tripStatus] !== order[b.tripStatus]) {
-    return order[a.tripStatus] - order[b.tripStatus];
-  }
-
-  const diff = new Date(a.trip.date) - new Date(b.trip.date);
-  return a.tripStatus === "completed" ? -diff : diff;
+  const difference = new Date(a.trip?.date) - new Date(b.trip?.date);
+  return a.tripStatus === "completed" ? -difference : difference;
 }
 
-// ---------- Data hook ----------
+const getTripImage = (trip) => small(trip?.banner?.url || trip?.thumbnail?.url, 1400);
 
-// Loads the signed-in user's bookings and keeps track of the selected one.
+const getPickupText = (trip) => {
+  const time = formatTime(trip?.pickupTime);
+  const location = trip?.pickupLocation;
+  return [time, location].filter(Boolean).join(" · ") || "Not provided";
+};
+
+const getDropText = (trip) => {
+  const time = formatTime(trip?.dropTime);
+  const location = trip?.dropLocation;
+  return [time, location].filter(Boolean).join(" · ") || "Not provided";
+};
+
+// -----------------------------------------------------------------------------
+// Booking data hook
+// -----------------------------------------------------------------------------
+
 function useBookings() {
   const [bookings, setBookings] = useState([]);
   const [selectedId, setSelectedId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [needsLogin, setNeedsLogin] = useState(false);
   const [error, setError] = useState("");
+  const [reloadKey, setReloadKey] = useState(0);
 
   useEffect(() => {
-    async function loadBookings() {
-      try {
-        const res = await apiBooking.get("/get");
+    let isCurrent = true;
 
-        const list = (res.data.bookings || [])
-          .filter((b) => b.trip) // skip bookings whose trip was deleted
-          .map((b) => ({
-            ...b,
-            tripStatus: b.status === "cancelled" ? "cancelled" : getTripStatus(b.trip),
+    async function loadBookings() {
+      setLoading(true);
+      setError("");
+      setNeedsLogin(false);
+
+      try {
+        const response = await apiBooking.get("/get");
+        const list = (response.data.bookings || [])
+          .filter((booking) => booking.trip)
+          .map((booking) => ({
+            ...booking,
+            tripStatus:
+              booking.status === "cancelled" ? "cancelled" : getTripStatus(booking.trip),
           }))
           .sort(sortBookings);
 
+        if (!isCurrent) return;
         setBookings(list);
-        setSelectedId(list[0]?._id || null);
-      } catch (err) {
-        console.log(err);
-        const status = err.response?.status;
-        const isAuthError = status === 401 || status === 403;
-        if (isAuthError) setNeedsLogin(true);
-        else setError("We could not load your trips. Please try again.");
+        setSelectedId((currentId) =>
+          list.some((booking) => booking._id === currentId) ? currentId : list[0]?._id || null
+        );
+      } catch (requestError) {
+        if (!isCurrent) return;
+        console.error(requestError);
+        const status = requestError.response?.status;
+        if (status === 401 || status === 403) {
+          setNeedsLogin(true);
+        } else {
+          setError("We could not load your trips. Please try again.");
+        }
       } finally {
-        setLoading(false);
+        if (isCurrent) setLoading(false);
       }
     }
-    loadBookings();
-  }, []);
 
-  // Mark a trip as cancelled in this dashboard only (the real booking is not changed).
+    loadBookings();
+    return () => {
+      isCurrent = false;
+    };
+  }, [reloadKey]);
+
+  // This is intentionally a local dashboard label only. It does not cancel the server booking.
   function cancelLocally(booking) {
     const confirmed = window.confirm(
       `Mark your trip from ${booking.trip.from} to ${booking.trip.to} as cancelled in this dashboard? This will not cancel your actual booking.`
@@ -162,71 +232,52 @@ function useBookings() {
     setBookings((current) =>
       current.map((item) =>
         item._id === booking._id
-          ? { ...item, status: "cancelled", tripStatus: "cancelled", cancelledLocally: true }
+          ? {
+              ...item,
+              status: "cancelled",
+              tripStatus: "cancelled",
+              cancelledLocally: true,
+            }
           : item
       )
     );
   }
 
-  return { bookings, selectedId, setSelectedId, loading, needsLogin, error, cancelLocally };
+  const retry = useCallback(() => setReloadKey((current) => current + 1), []);
+
+  return {
+    bookings,
+    selectedId,
+    setSelectedId,
+    loading,
+    needsLogin,
+    error,
+    cancelLocally,
+    retry,
+  };
 }
 
-// ---------- Small shared pieces ----------
+// -----------------------------------------------------------------------------
+// Shared UI
+// -----------------------------------------------------------------------------
 
-function StatusPill({ status, small: isSmall = false }) {
+function StatusPill({ status, compact = false }) {
   return (
-    <span className={`${styles.pill} ${isSmall ? styles.pillSmall : ""} ${styles[status]}`}>
-      {STATUS_LABEL[status]}
+    <span
+      className={`${styles.statusPill} ${styles[`status${status?.[0]?.toUpperCase()}${status?.slice(1)}`] || ""} ${
+        compact ? styles.statusPillCompact : ""
+      }`}
+    >
+      <span className={styles.statusDot} aria-hidden="true" />
+      {STATUS_LABEL[status] || status || "Status unavailable"}
     </span>
   );
 }
 
-// Label + input + error message. `registration` is the result of react-hook-form's register().
-// `aside` is optional small text on the right of the label (like a character counter).
-// Password fields get a show / hide button.
-function Field({ label, aside, registration, error, invalid = false, type = "text", ...inputProps }) {
-  const [showPassword, setShowPassword] = useState(false);
-  const isPassword = type === "password";
-
-  return (
-    <div className={styles.field}>
-      <label htmlFor={registration.name} className={styles.fieldLabel}>
-        {label}
-        {aside && <em aria-hidden="true">{aside}</em>}
-      </label>
-
-      <div className={styles.inputWrap}>
-        <input
-          {...inputProps}
-          {...registration}
-          id={registration.name}
-          type={isPassword && showPassword ? "text" : type}
-          aria-invalid={Boolean(error) || invalid}
-        />
-        {isPassword && (
-          <button
-            type="button"
-            className={styles.eyeButton}
-            onClick={() => setShowPassword(!showPassword)}
-            aria-label={showPassword ? "Hide password" : "Show password"}
-          >
-            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
-          </button>
-        )}
-      </div>
-
-      {error && <small role="alert">{error}</small>}
-    </div>
-  );
-}
-
-// ---------- Sidebar ----------
-
-// Logo + name. The logo comes from the same API the old navbar used.
 function Brand({ logo }) {
   return (
-    <Link to={HOME_PAGE} className={styles.brand} aria-label="Pack&Go home">
-      {logo && <img src={logo} alt="" className={styles.logo} />}
+    <Link to={HOME_PAGE} className={styles.brand} aria-label="Pack & Go home">
+      {logo ? <img src={logo} alt="" className={styles.logo} /> : <PlaneTakeoff size={25} />}
       <span className={styles.brandName}>
         Pack<span className={styles.amp}>&amp;</span>Go
       </span>
@@ -234,39 +285,47 @@ function Brand({ logo }) {
   );
 }
 
-// Desktop: collapsible sidebar. Mobile: top bar with a menu button that opens the sidebar as a drawer.
+// -----------------------------------------------------------------------------
+// Sidebar
+// -----------------------------------------------------------------------------
+
 function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logo, setLogo] = useState("");
 
   useEffect(() => {
+    let active = true;
     getNav()
-      .then((items) => setLogo(items[0]?.logo || ""))
+      .then((items) => {
+        if (active) setLogo(items?.[0]?.logo || "");
+      })
       .catch(() => {});
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  // While the mobile menu is open: Escape closes it and the page behind it cannot scroll.
   useEffect(() => {
-    if (!mobileOpen) return;
+    if (!mobileOpen) return undefined;
 
     const closeOnEscape = (event) => {
       if (event.key === "Escape") setMobileOpen(false);
     };
 
+    const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", closeOnEscape);
 
     return () => {
-      document.body.style.overflow = "";
+      document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", closeOnEscape);
     };
   }, [mobileOpen]);
 
   const closeMobile = () => setMobileOpen(false);
-
-  // A tooltip is only needed when the sidebar shows icons without text
-  const tip = (text) => (collapsed ? text : undefined);
+  const tooltip = (label) => (collapsed ? label : undefined);
 
   return (
     <>
@@ -275,16 +334,24 @@ function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout })
           type="button"
           className={styles.iconButton}
           onClick={() => setMobileOpen(true)}
-          aria-label="Open menu"
+          aria-label="Open navigation menu"
           aria-expanded={mobileOpen}
           aria-controls="dashboard-sidebar"
         >
-          <Menu size={22} />
+          <Menu size={21} />
         </button>
         <Brand logo={logo} />
+        <button
+          type="button"
+          className={`${styles.iconButton} ${styles.mobileSettings}`}
+          onClick={onOpenSettings}
+          aria-label="Open account settings"
+        >
+          <Settings size={19} />
+        </button>
       </div>
 
-      {mobileOpen && <div className={styles.backdrop} onClick={closeMobile} />}
+      {mobileOpen && <button className={styles.backdrop} onClick={closeMobile} aria-label="Close navigation" />}
 
       <aside
         id="dashboard-sidebar"
@@ -300,17 +367,18 @@ function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout })
             onClick={closeMobile}
             aria-label="Close menu"
           >
-            <X size={20} />
+            <X size={19} />
           </button>
         </div>
 
-        <nav className={styles.nav} aria-label="Dashboard">
+        <div className={styles.navCaption}>YOUR SPACE</div>
+        <nav className={styles.nav} aria-label="Traveler dashboard">
           {NAV_LINKS.map(({ to, label, icon }) => (
             <NavLink
               key={to}
               to={to}
               end
-              title={tip(label)}
+              title={tooltip(label)}
               onClick={closeMobile}
               className={({ isActive }) =>
                 isActive ? `${styles.navItem} ${styles.navItemActive}` : styles.navItem
@@ -318,15 +386,15 @@ function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout })
             >
               {icon}
               <span className={styles.navLabel}>{label}</span>
+              {to === DASHBOARD_PAGE && <span className={styles.navIndicator} />}
             </NavLink>
           ))}
 
-          <hr className={styles.divider} />
-
+          <div className={styles.navDivider} />
           <button
             type="button"
             className={styles.navItem}
-            title={tip("Account settings")}
+            title={tooltip("Account settings")}
             onClick={() => {
               closeMobile();
               onOpenSettings();
@@ -334,35 +402,38 @@ function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout })
             aria-haspopup="dialog"
             aria-expanded={settingsOpen}
           >
-            <Settings size={20} />
+            <Settings size={19} />
             <span className={styles.navLabel}>Account settings</span>
           </button>
         </nav>
 
-        <div className={styles.sideBottom}>
+        <div className={styles.sidebarBottom}>
+          <div className={styles.sidebarTip}>
+            <span className={styles.sidebarTipIcon}><Sparkles size={16} /></span>
+            <p>Good trips make great stories.</p>
+          </div>
+
           <button
             type="button"
             className={`${styles.navItem} ${styles.collapseButton}`}
-            title={tip(collapsed ? "Expand menu" : "Collapse menu")}
-            onClick={() => setCollapsed(!collapsed)}
+            title={tooltip(collapsed ? "Expand menu" : "Collapse menu")}
+            onClick={() => setCollapsed((value) => !value)}
             aria-expanded={!collapsed}
           >
-            {collapsed ? <PanelLeftOpen size={20} /> : <PanelLeftClose size={20} />}
+            {collapsed ? <PanelLeftOpen size={19} /> : <PanelLeftClose size={19} />}
             <span className={styles.navLabel}>{collapsed ? "Expand menu" : "Collapse menu"}</span>
           </button>
 
-          <div className={styles.user} title={tip(displayName)}>
-            <span className={styles.avatar} aria-hidden="true">
-              {getInitials(displayName)}
-            </span>
-            <div className={styles.identity}>
+          <div className={styles.profileMini} title={tooltip(displayName)}>
+            <span className={styles.avatar} aria-hidden="true">{getInitials(displayName) || "T"}</span>
+            <span className={styles.profileMiniText}>
               <strong>{displayName}</strong>
-              {email && <span>{email}</span>}
-            </div>
+              {email && <small>{email}</small>}
+            </span>
           </div>
 
-          <button type="button" className={styles.navItem} title={tip("Log out")} onClick={onLogout}>
-            <LogOut size={20} />
+          <button type="button" className={styles.logoutButton} onClick={onLogout}>
+            <LogOut size={18} />
             <span className={styles.navLabel}>Log out</span>
           </button>
         </div>
@@ -371,252 +442,432 @@ function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout })
   );
 }
 
-// ---------- Page header ----------
+// -----------------------------------------------------------------------------
+// Welcome + overview
+// -----------------------------------------------------------------------------
 
 function PageHeader({ firstName }) {
   return (
-    <header className={styles.header}>
-      <div>
-        <h1>Welcome back, {firstName} !</h1>
-        <p>Your trips, experiences, bookings, and account at a glance.</p>
+    <header className={styles.welcome}>
+      <div className={styles.welcomeCopy}>
+        <span className={styles.eyebrow}><Sparkles size={14} /> YOUR TRAVEL SPACE</span>
+        <h1>Welcome back, {firstName || "traveler"}.</h1>
+        <p>Your journeys, bookings, and little details for the adventures ahead.</p>
       </div>
-
+      <Link to={BROWSE_PAGE} className={styles.exploreButton}>
+        Explore trips <ArrowUpRight size={17} />
+      </Link>
     </header>
   );
 }
 
-// ---------- Trip list ----------
-
-function TripList({ bookings, selectedId, onSelect }) {
-  return (
-    <section className={styles.tripList} aria-label="My trips">
-      <div className={styles.listHead}>
-        <h2>My trips</h2>
-        <span>{bookings.length}</span>
-      </div>
-
-      <ul className={styles.list}>
-        {bookings.map((booking) => {
-          const { trip } = booking;
-          const isActive = booking._id === selectedId;
-          const thumbUrl = trip.thumbnail?.url || trip.banner?.url;
-
-          return (
-            <li key={booking._id}>
-              <button
-                type="button"
-                className={isActive ? `${styles.item} ${styles.itemActive}` : styles.item}
-                onClick={() => onSelect(booking._id)}
-                aria-current={isActive ? "true" : undefined}
-              >
-                <span
-                  className={styles.thumb}
-                  style={thumbUrl ? { backgroundImage: `url(${small(thumbUrl, 160)})` } : undefined}
-                />
-                <span className={styles.itemText}>
-                  <strong>
-                    {trip.from} to {trip.to}
-                  </strong>
-                  <span>{formatDate(trip.date)}</span>
-                  <StatusPill status={booking.tripStatus} small />
-                </span>
-              </button>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
-}
-
-// ---------- Trip details ----------
-
-// A titled card with label/value rows.
-function InfoCard({ title, icon, rows }) {
-  return (
-    <section className={styles.infoCard}>
-      <h3>
-        {icon}
-        {title}
-      </h3>
-      <dl>
-        {rows.map(([label, value]) => (
-          <div key={label}>
-            <dt>{label}</dt>
-            <dd>{value}</dd>
-          </div>
-        ))}
-      </dl>
-    </section>
-  );
-}
-
-function TripDetails({ booking }) {
-  const { trip } = booking;
-
-  const now = new Date();
-  const start = new Date(trip.date);
-  const lastDay = new Date(start.getTime() + (trip.duration - 1) * DAY);
-
-  // "Day 3 of 6" for a running trip, "Leaves in 5 days" for an upcoming one
-  const dayNumber = Math.floor((now - start) / DAY) + 1;
-  const daysToGo = Math.ceil((start - now) / DAY);
-
-  const banner = small(trip.banner?.url, 1400);
-
-  const infoCards = [
+function StatsOverview({ bookings }) {
+  const stats = [
+    { label: "Total journeys", value: bookings.length, icon: <Luggage size={19} />, note: "Your travel story" },
     {
-      title: "Trip",
-      icon: <CalendarDays size={18} />,
-      rows: [
-        ["Starts on", formatDate(start, true)],
-        ["Duration", `${trip.duration} days / ${trip.duration - 1} nights`],
-        ["Trip type", trip.tripType],
-        ["Trip ID", trip.tripIdentifier],
-      ],
+      label: "Active journeys",
+      value: bookings.filter((booking) => ["upcoming", "running"].includes(booking.tripStatus)).length,
+      icon: <Compass size={19} />,
+      note: "On your radar",
     },
     {
-      title: "Pickup & drop",
-      icon: <MapPin size={18} />,
-      rows: [
-        ["Pickup", `${formatTime(trip.pickupTime)}, ${trip.pickupLocation}`],
-        ["Drop", `${formatTime(trip.dropTime)}, ${trip.dropLocation}`],
-      ],
+      label: "Upcoming",
+      value: bookings.filter((booking) => booking.tripStatus === "upcoming").length,
+      icon: <CalendarDays size={19} />,
+      note: "Adventures ahead",
     },
     {
-      title: "Booking",
-      icon: <Ticket size={18} />,
-      rows: [
-        ["Travelers", booking.travelers],
-        ["Total price", money(booking.amount)],
-        ["Booking status", booking.status],
-      ],
+      label: "Completed",
+      value: bookings.filter((booking) => booking.tripStatus === "completed").length,
+      icon: <CheckCircle2 size={19} />,
+      note: "Memories made",
     },
   ];
 
   return (
-    <section className={styles.details} aria-label="Selected trip">
-      <div
-        className={styles.hero}
-        style={banner ? { backgroundImage: `url(${banner})` } : undefined}
-      >
-        <div className={styles.heroShade} />
-        <div className={styles.heroText}>
-          <StatusPill status={booking.tripStatus} />
-          <h2>
-            {trip.from} to {trip.to}
-          </h2>
-          <p>
-            {formatDate(start)} to {formatDate(lastDay)}
-          </p>
+    <section className={styles.statsGrid} aria-label="Travel overview">
+      {stats.map((stat) => (
+        <article className={styles.statCard} key={stat.label}>
+          <span className={styles.statIcon}>{stat.icon}</span>
+          <div className={styles.statContent}>
+            <span className={styles.statLabel}>{stat.label}</span>
+            <strong>{stat.value}</strong>
+            <small>{stat.note}</small>
+          </div>
+        </article>
+      ))}
+    </section>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Featured selected journey
+// -----------------------------------------------------------------------------
+
+function FeaturedTrip({ booking }) {
+  const { trip } = booking;
+  const start = new Date(trip.date);
+  const duration = Math.max(1, Number(trip.duration) || 1);
+  const lastDay = new Date(start.getTime() + (duration - 1) * DAY);
+  const now = new Date();
+  const dayNumber = Math.min(duration, Math.max(1, Math.floor((now - start) / DAY) + 1));
+  const daysToGo = Math.ceil((start - now) / DAY);
+  const banner = getTripImage(trip);
+  const isUpcoming = booking.tripStatus === "upcoming";
+  const isRunning = booking.tripStatus === "running";
+  const eyebrow = isRunning ? "YOU'RE ON YOUR WAY" : isUpcoming ? "UP NEXT FOR YOU" : "YOUR SELECTED JOURNEY";
+
+  return (
+    <section className={styles.featureSection} aria-label="Featured journey">
+      <div className={styles.sectionHeading}>
+        <div>
+          <span className={styles.sectionEyebrow}>THE JOURNEY</span>
+          <h2>{isRunning ? "Enjoy every moment." : isUpcoming ? "Your next adventure." : "A journey to remember."}</h2>
         </div>
+        <span className={styles.bookingReference}>
+          <Ticket size={15} /> {trip.tripIdentifier || `Booking ${String(booking._id).slice(-6)}`}
+        </span>
       </div>
 
-      <div className={styles.detailsBody}>
-        {booking.paymentStatus === "pending" && (
-          <div className={styles.notice} role="status">
-            <strong>Payment pending</strong>
-            <span>Your seat is confirmed only after the payment is complete.</span>
+      <article className={styles.featureCard}>
+        <div
+          className={styles.featureImage}
+          style={banner ? { backgroundImage: `url("${banner}")` } : undefined}
+        >
+          <div className={styles.featureImageShade} />
+          <div className={styles.featureTopline}>
+            <span className={styles.featureEyebrow}><Sparkles size={14} /> {eyebrow}</span>
+            <StatusPill status={booking.tripStatus} />
           </div>
-        )}
-
-        {booking.tripStatus === "running" && (
-          <div className={styles.progress}>
-            <div className={styles.progressText}>
-              <strong>
-                Day {dayNumber} of {trip.duration}
-              </strong>
-              <span>Enjoy the trip!</span>
+          <div className={styles.featureDestination}>
+            <div className={styles.destinationRoute}>
+              <span>{displayValue(trip.from)}</span>
+              <ArrowRight size={23} strokeWidth={1.8} />
+              <span>{displayValue(trip.to)}</span>
             </div>
-            <div
-              className={styles.bar}
-              role="progressbar"
-              aria-valuemin={0}
-              aria-valuemax={trip.duration}
-              aria-valuenow={dayNumber}
-              aria-label="Trip progress"
-            >
-              <div style={{ width: `${(dayNumber / trip.duration) * 100}%` }} />
-            </div>
+            <p><CalendarDays size={16} /> {formatDate(start)} <span className={styles.dateDash}>—</span> {formatDate(lastDay)}</p>
           </div>
-        )}
-
-        {booking.tripStatus === "upcoming" && (
-          <p className={styles.countdown}>
-            {daysToGo <= 1 ? "Leaves tomorrow" : `Leaves in ${daysToGo} days`}
-          </p>
-        )}
-
-        <div className={styles.infoGrid}>
-          {infoCards.map((card) => (
-            <InfoCard key={card.title} {...card} />
-          ))}
+          <div className={styles.featureImageFooter}>
+            {isUpcoming && (
+              <div className={styles.countdownBadge}>
+                <Clock3 size={16} />
+                <span>{daysToGo <= 0 ? "Departure day" : daysToGo === 1 ? "Leaves tomorrow" : `${daysToGo} days to go`}</span>
+              </div>
+            )}
+            {isRunning && (
+              <div className={styles.countdownBadge}>
+                <PlaneTakeoff size={16} />
+                <span>Day {dayNumber} of {duration}</span>
+              </div>
+            )}
+            {!isUpcoming && !isRunning && (
+              <div className={styles.countdownBadge}><CheckCircle2 size={16} /><span>Journey completed</span></div>
+            )}
+            <span className={styles.imageFooterHint}>Your Pack &amp; Go journey</span>
+          </div>
         </div>
 
-        {booking.cancelledLocally && (
-          <div className={styles.localNotice} role="status">
-            This trip is marked cancelled in this dashboard only. Your actual booking has not been
-            changed.
+        <div className={styles.featureFacts}>
+          <div className={styles.featureFact}>
+            <span className={styles.factIcon}><CalendarDays size={18} /></span>
+            <div><small>Duration</small><strong>{formatDuration(trip.duration)}</strong></div>
           </div>
-        )}
+          <div className={styles.featureFact}>
+            <span className={styles.factIcon}><MapPin size={18} /></span>
+            <div><small>Pickup point</small><strong>{displayValue(trip.pickupLocation)}</strong></div>
+          </div>
+          <div className={styles.featureFact}>
+            <span className={styles.factIcon}><Users size={18} /></span>
+            <div><small>Travelers</small><strong>{displayValue(booking.travelers)}</strong></div>
+          </div>
+          <div className={styles.featureFact}>
+            <span className={styles.factIcon}><Wallet size={18} /></span>
+            <div><small>Booking amount</small><strong>{money(booking.amount)}</strong></div>
+          </div>
+        </div>
+      </article>
 
+      {booking.paymentStatus === "pending" && (
+        <div className={styles.paymentNotice} role="status">
+          <span className={styles.noticeIcon}><CreditCard size={18} /></span>
+          <div><strong>Payment pending</strong><p>Your seat is confirmed only after the payment is complete.</p></div>
+        </div>
+      )}
 
+      {isRunning && (
+        <div className={styles.tripProgress}>
+          <div className={styles.progressHeading}>
+            <strong>Trip progress</strong>
+            <span>Day {dayNumber} of {duration}</span>
+          </div>
+          <div className={styles.progressTrack} role="progressbar" aria-valuemin={0} aria-valuemax={duration} aria-valuenow={dayNumber} aria-label="Trip progress">
+            <span style={{ width: `${(dayNumber / duration) * 100}%` }} />
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Full trip details
+// -----------------------------------------------------------------------------
+
+function DetailCard({ icon, title, rows }) {
+  return (
+    <article className={styles.detailCard}>
+      <div className={styles.detailCardHeading}>
+        <span className={styles.detailIcon}>{icon}</span>
+        <h3>{title}</h3>
+      </div>
+      <dl>
+        {rows.map(([label, value]) => (
+          <div className={styles.detailRow} key={label}>
+            <dt>{label}</dt>
+            <dd>{displayValue(value)}</dd>
+          </div>
+        ))}
+      </dl>
+    </article>
+  );
+}
+
+function TripInformation({ booking }) {
+  const { trip } = booking;
+  const start = new Date(trip.date);
+  const lastDay = new Date(start.getTime() + (Math.max(1, Number(trip.duration) || 1) - 1) * DAY);
+
+  return (
+    <section className={styles.tripInformation}>
+      <div className={styles.sectionHeadingCompact}>
+        <div>
+          <span className={styles.sectionEyebrow}>GOOD TO KNOW</span>
+          <h2>Trip details</h2>
+        </div>
+      </div>
+      <div className={styles.detailGrid}>
+        <DetailCard
+          icon={<CalendarDays size={18} />}
+          title="Your schedule"
+          rows={[
+            ["Departure", formatDate(start, true)],
+            ["Return", formatDate(lastDay, true)],
+            ["Duration", formatDuration(trip.duration)],
+            ["Trip type", trip.tripType],
+          ]}
+        />
+        <DetailCard
+          icon={<MapPin size={18} />}
+          title="Pickup & drop"
+          rows={[
+            ["Pickup", getPickupText(trip)],
+            ["Drop", getDropText(trip)],
+          ]}
+        />
+        <DetailCard
+          icon={<Ticket size={18} />}
+          title="Booking summary"
+          rows={[
+            ["Booking ID", booking._id],
+            ["Travelers", booking.travelers],
+            ["Total amount", money(booking.amount)],
+            ["Booking status", booking.status],
+            ["Payment status", booking.paymentStatus],
+          ]}
+        />
+      </div>
+      {booking.cancelledLocally && (
+        <div className={styles.localNotice} role="status">
+          This trip is marked as cancelled in this dashboard only. Your actual booking has not been changed.
+        </div>
+      )}
+    </section>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// All bookings — filterable trip cards
+// -----------------------------------------------------------------------------
+
+function TripCard({ booking, selected, onSelect }) {
+  const { trip } = booking;
+  const image = getTripImage(trip);
+
+  return (
+    <button
+      type="button"
+      className={`${styles.tripCard} ${selected ? styles.tripCardSelected : ""}`}
+      onClick={() => onSelect(booking._id)}
+      aria-pressed={selected}
+    >
+      <span className={styles.tripCardImage} style={image ? { backgroundImage: `url("${small(trip.banner?.url || trip.thumbnail?.url, 520)}")` } : undefined}>
+        <StatusPill status={booking.tripStatus} compact />
+        {selected && <span className={styles.selectedTag}>Viewing</span>}
+      </span>
+      <span className={styles.tripCardBody}>
+        <span className={styles.tripCardDate}><CalendarDays size={14} /> {formatDate(trip.date)}</span>
+        <strong className={styles.tripCardRoute}>{displayValue(trip.from)} <ArrowRight size={16} /> {displayValue(trip.to)}</strong>
+        <span className={styles.tripCardMeta}>
+          <span><Users size={14} /> {displayValue(booking.travelers)} travelers</span>
+          <strong>{money(booking.amount)}</strong>
+        </span>
+        <span className={styles.tripCardLink}>{selected ? "Currently selected" : "View journey"} <ArrowUpRight size={15} /></span>
+      </span>
+    </button>
+  );
+}
+
+function TripCollection({ bookings, selectedId, onSelect }) {
+  const [filter, setFilter] = useState("all");
+  const filteredBookings = useMemo(
+    () => (filter === "all" ? bookings : bookings.filter((booking) => booking.tripStatus === filter)),
+    [bookings, filter]
+  );
+
+  return (
+    <section className={styles.collectionSection} aria-label="All bookings">
+      <div className={styles.collectionHeader}>
+        <div>
+          <span className={styles.sectionEyebrow}>YOUR TRAVEL HISTORY</span>
+          <h2>All your journeys <span>{bookings.length}</span></h2>
+          <p>Choose a trip to see its full details above.</p>
+        </div>
+        <Link to={BROWSE_PAGE} className={styles.textLink}>Find your next trip <ArrowUpRight size={16} /></Link>
+      </div>
+
+      <div className={styles.filterRow} role="group" aria-label="Filter trips by status">
+        {TRIP_FILTERS.map((item) => {
+          const count = item.value === "all"
+            ? bookings.length
+            : bookings.filter((booking) => booking.tripStatus === item.value).length;
+          return (
+            <button
+              type="button"
+              key={item.value}
+              className={`${styles.filterButton} ${filter === item.value ? styles.filterButtonActive : ""}`}
+              onClick={() => setFilter(item.value)}
+              aria-pressed={filter === item.value}
+            >
+              {item.label} <span>{count}</span>
+            </button>
+          );
+        })}
+      </div>
+
+      {filteredBookings.length ? (
+        <div className={styles.tripCardGrid}>
+          {filteredBookings.map((booking) => (
+            <TripCard
+              key={booking._id}
+              booking={booking}
+              selected={booking._id === selectedId}
+              onSelect={onSelect}
+            />
+          ))}
+        </div>
+      ) : (
+        <div className={styles.filterEmpty}>
+          <span><Luggage size={22} /></span>
+          <strong>No {filter === "running" ? "in-progress" : filter} trips yet</strong>
+          <p>Your trips in this category will show up here.</p>
+        </div>
+      )}
+    </section>
+  );
+}
+
+// -----------------------------------------------------------------------------
+// Empty, loading, and error states
+// -----------------------------------------------------------------------------
+
+function EmptyState() {
+  return (
+    <section className={styles.emptyState}>
+      <div className={styles.emptyVisual} aria-hidden="true">
+        <span className={styles.emptyOrbit} />
+        <span className={styles.emptySun} />
+        <span className={styles.emptyPlane}><PlaneTakeoff size={54} strokeWidth={1.25} /></span>
+        <span className={styles.emptyPath} />
+        <span className={styles.emptyPin}><MapPin size={22} /></span>
+      </div>
+      <div className={styles.emptyContent}>
+        <span className={styles.sectionEyebrow}>YOUR NEXT STORY STARTS HERE</span>
+        <h2>The world is waiting.</h2>
+        <p>You haven't booked a trip yet. Find a place that makes you curious, pick your dates, and let Pack &amp; Go take it from there.</p>
+        <Link to={BROWSE_PAGE} className={styles.exploreButton}>Explore upcoming trips <ArrowUpRight size={17} /></Link>
+      </div>
+      <div className={styles.emptySteps}>
+        <div><span>01</span><strong>Find your trip</strong><small>Discover experiences worth remembering.</small></div>
+        <div><span>02</span><strong>Book your seat</strong><small>Choose your group size and pay securely.</small></div>
+        <div><span>03</span><strong>Enjoy the journey</strong><small>Your next story is ready to begin.</small></div>
       </div>
     </section>
   );
 }
 
-// ---------- Empty state ----------
-
-const EMPTY_STEPS = [
-  ["Pick a trip", "Browse upcoming group trips by date and price."],
-  ["Book your seat", "Choose your group size and pay online."],
-  ["Meet at pickup", "Your guide takes it from there."],
-];
-
-function EmptyState() {
+function LoadingState() {
   return (
-    <>
-      <section className={styles.empty}>
-        <div className={styles.emptyArt}>
-          <div className={styles.emptySun} />
-          <svg viewBox="0 0 400 220" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-            <polygon points="0,220 0,140 90,70 160,130 250,40 340,130 400,100 400,220" fill="#1c6f86" />
-            <polygon points="250,40 226,72 242,66 252,82 262,66 278,72" fill="#fff" />
-            <path d="M0 220 V170 Q200 140 400 175 V220 Z" fill="#0a2030" />
-            <path d="M160 220 C160 196 250 198 228 170 C214 154 190 160 204 144 L212 144 C196 160 240 158 252 172 C272 196 226 200 238 220 Z" fill="#c8a35a" />
-          </svg>
-        </div>
-
-        <div className={styles.emptyText}>
-          <h2>No trips or experiences booked yet</h2>
-          <p>
-            Your next adventure is one booking away. Once you book, your trips, pickup details and
-            guide will show up right here.
-          </p>
-          <Link to={BROWSE_PAGE} className={styles.btn}>
-            Browse upcoming trips
-          </Link>
-        </div>
-      </section>
-
-      <h2 className={styles.howTitle}>How it works</h2>
-      <ol className={styles.steps}>
-        {EMPTY_STEPS.map(([title, text], index) => (
-          <li key={title} className={styles.step}>
-            <span>{index + 1}</span>
-            <strong>{title}</strong>
-            <p>{text}</p>
-          </li>
-        ))}
-      </ol>
-    </>
+    <div className={styles.loadingState} aria-busy="true" aria-label="Loading your journeys">
+      <div className={styles.loadingStats}>
+        {[1, 2, 3, 4].map((item) => <div className={styles.skeleton} key={item} />)}
+      </div>
+      <div className={`${styles.skeleton} ${styles.loadingHero}`} />
+      <div className={styles.loadingCards}>
+        {[1, 2, 3].map((item) => <div className={styles.skeleton} key={item} />)}
+      </div>
+    </div>
   );
 }
 
-// ---------- Account settings drawer ----------
+function MessageState({ title, message, action }) {
+  return (
+    <section className={styles.messageState}>
+      <span className={styles.messageIcon}><Compass size={25} /></span>
+      <h1>{title}</h1>
+      <p>{message}</p>
+      {action}
+    </section>
+  );
+}
 
-// Name preview only. Nothing is sent to the server.
+// -----------------------------------------------------------------------------
+// Account settings
+// -----------------------------------------------------------------------------
+
+function Field({ label, aside, registration, error, invalid = false, type = "text", ...inputProps }) {
+  const [showPassword, setShowPassword] = useState(false);
+  const isPassword = type === "password";
+
+  return (
+    <div className={styles.field}>
+      <label htmlFor={registration.name} className={styles.fieldLabel}>
+        {label}
+        {aside && <em aria-hidden="true">{aside}</em>}
+      </label>
+      <div className={styles.inputWrap}>
+        <input
+          {...inputProps}
+          {...registration}
+          id={registration.name}
+          type={isPassword && showPassword ? "text" : type}
+          aria-invalid={Boolean(error) || invalid}
+        />
+        {isPassword && (
+          <button
+            type="button"
+            className={styles.eyeButton}
+            onClick={() => setShowPassword((value) => !value)}
+            aria-label={showPassword ? "Hide password" : "Show password"}
+          >
+            {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
+          </button>
+        )}
+      </div>
+      {error && <small role="alert">{error}</small>}
+    </div>
+  );
+}
+
 function ProfileForm({ initialName, onPreviewName }) {
   const [notice, setNotice] = useState("");
   const {
@@ -627,7 +878,6 @@ function ProfileForm({ initialName, onPreviewName }) {
     formState: { errors },
   } = useForm({ mode: "onTouched", defaultValues: { fullName: initialName } });
 
-  // Live preview of what the user is typing
   const typedName = (watch("fullName") || "").trim();
 
   function handlePreview({ fullName }) {
@@ -645,19 +895,14 @@ function ProfileForm({ initialName, onPreviewName }) {
   return (
     <section className={styles.drawerSection} aria-labelledby="edit-profile-title">
       <div className={styles.sectionTitle}>
-        <h3 id="edit-profile-title">Edit profile</h3>
-        <span className={styles.badge}>Preview only</span>
+        <div><span className={styles.sectionEyebrow}>PERSONAL DETAILS</span><h3 id="edit-profile-title">Profile preview</h3></div>
+        <span className={styles.previewBadge}>Preview only</span>
       </div>
-
       <form className={styles.form} onSubmit={handleSubmit(handlePreview)} noValidate>
         <div className={styles.namePreview} aria-hidden="true">
           <span className={styles.avatar}>{getInitials(typedName) || "T"}</span>
-          <div className={styles.identity}>
-            <strong>{typedName || "Your name"}</strong>
-            <span>How your name will look on this dashboard</span>
-          </div>
+          <div className={styles.identity}><strong>{typedName || "Your name"}</strong><span>How your name appears in Pack &amp; Go</span></div>
         </div>
-
         <Field
           label="Full name"
           aside={`${typedName.length}/60`}
@@ -669,31 +914,17 @@ function ProfileForm({ initialName, onPreviewName }) {
             maxLength: { value: 60, message: "Name must be 60 characters or fewer." },
           })}
         />
-
-        <p className={styles.hint}>
-          Name changes are previews only and are not saved to your account.
-        </p>
-
+        <p className={styles.hint}>This is a local preview only. It does not update your saved account profile.</p>
         <div className={styles.buttonRow}>
-          <button type="submit" className={styles.primaryButton}>
-            Preview name
-          </button>
-          <button type="button" className={styles.secondaryButton} onClick={handleCancel}>
-            Cancel
-          </button>
+          <button type="submit" className={styles.primaryButton}>Preview name</button>
+          <button type="button" className={styles.secondaryButton} onClick={handleCancel}>Reset</button>
         </div>
-
-        {notice && (
-          <p className={styles.formNotice} role="status">
-            {notice}
-          </p>
-        )}
+        {notice && <p className={styles.formNotice} role="status">{notice}</p>}
       </form>
     </section>
   );
 }
 
-// Sends the real password change request.
 function PasswordForm() {
   const [passwordError, setPasswordError] = useState("");
   const [isChanging, setIsChanging] = useState(false);
@@ -712,24 +943,24 @@ function PasswordForm() {
     setIsChanging(true);
 
     try {
-      const res = await apiUsers.put(UPDATE_PASSWORD_API, {
+      const response = await apiUsers.put(UPDATE_PASSWORD_API, {
         currentPassword,
         newPassword,
         confirmPassword,
       });
 
-      if (res.data.success) {
+      if (response.data.success) {
         toast.success("Password updated successfully!");
         reset();
       } else {
-        setPasswordError(res.data.message || "Failed to update password");
-        toast.error(res.data.message || "Failed to update password");
+        const message = response.data.message || "Failed to update password";
+        setPasswordError(message);
+        toast.error(message);
       }
-    } catch (err) {
-      console.error(err);
-      const data = err.response?.data;
-      const message =
-        data?.message || data?.extraDetails || "Failed to update password. Please try again.";
+    } catch (requestError) {
+      console.error(requestError);
+      const data = requestError.response?.data;
+      const message = data?.message || data?.extraDetails || "Failed to update password. Please try again.";
       setPasswordError(message);
       toast.error(message);
     } finally {
@@ -745,7 +976,7 @@ function PasswordForm() {
   return (
     <section className={styles.drawerSection} aria-labelledby="change-password-title">
       <div className={styles.sectionTitle}>
-        <h3 id="change-password-title">Change password</h3>
+        <div><span className={styles.sectionEyebrow}>SECURITY</span><h3 id="change-password-title">Change password</h3></div>
       </div>
       <form className={styles.form} onSubmit={handleSubmit(handlePasswordChange)} noValidate>
         <Field
@@ -755,9 +986,7 @@ function PasswordForm() {
           placeholder="Enter your current password"
           error={errors.currentPassword?.message}
           invalid={Boolean(passwordError)}
-          registration={register("currentPassword", {
-            required: "Please enter your current password.",
-          })}
+          registration={register("currentPassword", { required: "Please enter your current password." })}
         />
         <Field
           label="New password"
@@ -768,9 +997,8 @@ function PasswordForm() {
           registration={register("newPassword", {
             required: "Please enter a new password.",
             minLength: { value: 8, message: "Password must be at least 8 characters." },
-            validate: (value, formValues) =>
-              value !== formValues.currentPassword ||
-              "New password must be different from the current one.",
+            validate: (value, values) =>
+              value !== values.currentPassword || "New password must be different from the current one.",
           })}
         />
         <Field
@@ -782,47 +1010,26 @@ function PasswordForm() {
           registration={register("confirmPassword", {
             required: "Please confirm your new password.",
             deps: ["newPassword"],
-            validate: (value, formValues) =>
-              (!value && !formValues.newPassword) ||
-              value === formValues.newPassword ||
-              "Passwords do not match.",
+            validate: (value, values) => value === values.newPassword || "Passwords do not match.",
           })}
         />
-        {passwordError && (
-          <p className={styles.errorText} role="alert">
-            {passwordError}
-          </p>
-        )}
+        {passwordError && <p className={styles.errorText} role="alert">{passwordError}</p>}
         <div className={styles.buttonRow}>
           <button type="submit" className={styles.primaryButton} disabled={isChanging}>
-            {isChanging ? "Updating..." : "Change password"}
+            {isChanging ? "Updating..." : "Update password"}
           </button>
-          <button type="button" className={styles.secondaryButton} onClick={handleCancel}>
-            Cancel
-          </button>
+          <button type="button" className={styles.secondaryButton} onClick={handleCancel}>Clear</button>
         </div>
       </form>
     </section>
   );
 }
 
-function SettingsDrawer({
-  user,
-  displayName,
-  previewName,
-  tripCount,
-  loading,
-  selected,
-  onPreviewName,
-  onCancelTrip,
-  onClose,
-}) {
-  // Close on Escape and stop the page behind from scrolling while the drawer is open.
+function SettingsDrawer({ user, displayName, previewName, tripCount, loading, selected, onPreviewName, onCancelTrip, onClose }) {
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") onClose();
     };
-
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
     window.addEventListener("keydown", handleKeyDown);
@@ -842,98 +1049,46 @@ function SettingsDrawer({
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <aside
-        className={styles.drawer}
-        id="settings-drawer"
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="settings-title"
-      >
+      <aside className={styles.drawer} id="settings-drawer" role="dialog" aria-modal="true" aria-labelledby="settings-title">
         <div className={styles.drawerHeader}>
-          <h2 id="settings-title">Account settings</h2>
-          <button
-            type="button"
-            className={styles.iconButton}
-            onClick={onClose}
-            aria-label="Close settings"
-            autoFocus
-          >
-            <X size={20} />
-          </button>
+          <div><span className={styles.sectionEyebrow}>PACK &amp; GO ACCOUNT</span><h2 id="settings-title">Account settings</h2></div>
+          <button type="button" className={styles.iconButton} onClick={onClose} aria-label="Close settings" autoFocus><X size={20} /></button>
         </div>
 
         <div className={styles.drawerContent}>
           <section className={styles.drawerProfile} aria-label="Profile information">
-            <span className={styles.avatar} aria-hidden="true">
-              {getInitials(displayName) || "T"}
-            </span>
-            <div className={styles.identity}>
-              <strong>{displayName}</strong>
-              <span>{user?.email || "Email unavailable"}</span>
-            </div>
+            <span className={styles.avatar} aria-hidden="true">{getInitials(displayName) || "T"}</span>
+            <div className={styles.identity}><strong>{displayName}</strong><span>{user?.email || "Email unavailable"}</span></div>
           </section>
 
           <dl className={styles.accountFacts}>
-            <div>
-              <dt>Account type</dt>
-              <dd>{user?.role || "Traveler"}</dd>
-            </div>
+            <div><dt>Account type</dt><dd>{user?.role || "Traveler"}</dd></div>
             <div>
               <dt>Member since</dt>
-              <dd>
-                {user?.createdAt
-                  ? new Date(user.createdAt).toLocaleDateString("en-IN", {
-                      month: "short",
-                      year: "numeric",
-                    })
-                  : "Pack&Go member"}
-              </dd>
+              <dd>{user?.createdAt ? new Date(user.createdAt).toLocaleDateString("en-IN", { month: "short", year: "numeric" }) : "Pack & Go member"}</dd>
             </div>
-            <div>
-              <dt>Trips booked</dt>
-              <dd>{loading ? "Loading" : tripCount}</dd>
-            </div>
+            <div><dt>Trips booked</dt><dd>{loading ? "Loading" : tripCount}</dd></div>
           </dl>
 
-          <ProfileForm
-            initialName={previewName || user?.fullName || ""}
-            onPreviewName={onPreviewName}
-          />
-
+          <ProfileForm initialName={previewName || user?.fullName || ""} onPreviewName={onPreviewName} />
           <PasswordForm />
 
           <section className={styles.drawerSection} aria-labelledby="trip-actions-title">
             <div className={styles.sectionTitle}>
-              <h3 id="trip-actions-title">Trip actions</h3>
+              <div><span className={styles.sectionEyebrow}>BOOKING OPTIONS</span><h3 id="trip-actions-title">Trip actions</h3></div>
             </div>
-
             {canCancelTrip ? (
               <>
                 <div className={styles.selectedTrip}>
                   <span>Selected upcoming trip</span>
-                  <strong>
-                    {selected.trip.from} to {selected.trip.to}
-                  </strong>
+                  <strong>{selected.trip.from} <ArrowRight size={14} /> {selected.trip.to}</strong>
                   <small>{formatDate(selected.trip.date)}</small>
                 </div>
-                <button
-                  type="button"
-                  className={styles.dangerButton}
-                  onClick={() => onCancelTrip(selected)}
-                >
-                  Cancel this trip
-                </button>
-                <p className={styles.hint}>
-                  This only marks the trip as cancelled in this dashboard. Your actual booking is
-                  not changed.
-                </p>
+                <button type="button" className={styles.dangerButton} onClick={() => onCancelTrip(selected)}>Mark trip as cancelled</button>
+                <p className={styles.hint}>This only changes the status shown in this dashboard. Your actual booking is not cancelled.</p>
               </>
             ) : (
-              <p className={styles.hint}>
-                {selected
-                  ? "Cancellation is only available here for upcoming trips."
-                  : "Select an upcoming trip from My trips to see its available actions."}
-              </p>
+              <p className={styles.hint}>{selected ? "This dashboard action is available only for upcoming trips." : "Select an upcoming trip to see its available actions."}</p>
             )}
           </section>
         </div>
@@ -942,39 +1097,43 @@ function SettingsDrawer({
   );
 }
 
-// ---------- The page ----------
+// -----------------------------------------------------------------------------
+// Main page
+// -----------------------------------------------------------------------------
 
 export default function Dashboard() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
   const logout = useAuthStore((state) => state.logout);
-  const { bookings, selectedId, setSelectedId, loading, needsLogin, error, cancelLocally } =
-    useBookings();
+  const {
+    bookings,
+    selectedId,
+    setSelectedId,
+    loading,
+    needsLogin,
+    error,
+    cancelLocally,
+    retry,
+  } = useBookings();
 
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [profilePreviewName, setProfilePreviewName] = useState("");
-
   const closeSettings = useCallback(() => setSettingsOpen(false), []);
 
-  // The store's logout calls the API and clears the saved user, then we go to the login page.
   async function handleLogout() {
-    await logout();
-    navigate(LOGIN_PAGE);
+    try {
+      await logout();
+      navigate(LOGIN_PAGE);
+    } catch (logoutError) {
+      console.error(logoutError);
+      toast.error("Could not log out. Please try again.");
+    }
   }
 
-  const selected = bookings.find((b) => b._id === selectedId);
-  const ready = !loading && !needsLogin && !error;
+  const selected = bookings.find((booking) => booking._id === selectedId);
   const displayName = profilePreviewName || user?.fullName?.trim() || "Traveler";
-
-  const countByStatus = (...statuses) =>
-    bookings.filter((booking) => statuses.includes(booking.tripStatus)).length;
-
-  const stats = [
-    { label: "Total trips", value: bookings.length },
-    { label: "Active", value: countByStatus("upcoming", "running") },
-    { label: "Upcoming", value: countByStatus("upcoming") },
-    { label: "Completed", value: countByStatus("completed") },
-  ];
+  const firstName = displayName.trim().split(/\s+/)[0];
+  const ready = !loading && !needsLogin && !error;
 
   return (
     <div className={styles.app}>
@@ -990,13 +1149,7 @@ export default function Dashboard() {
 
       <div className={styles.content}>
         <main className={styles.page}>
-          {!needsLogin && (
-            <PageHeader
-              firstName={displayName.split(/\s+/)[0]}
-              stats={stats}
-              loading={loading}
-            />
-          )}
+          {!needsLogin && <PageHeader firstName={firstName} />}
 
           {settingsOpen && (
             <SettingsDrawer
@@ -1012,36 +1165,33 @@ export default function Dashboard() {
             />
           )}
 
-          {loading && (
-            <div className={styles.layout} aria-busy="true" aria-label="Loading your trips">
-              <div className={`${styles.skeleton} ${styles.skeletonSide}`} />
-              <div className={`${styles.skeleton} ${styles.skeletonMain}`} />
-            </div>
-          )}
+          {loading && <LoadingState />}
 
           {needsLogin && (
-            <div className={styles.message}>
-              <h1>Please log in</h1>
-              <p>Log in to see your booked trips.</p>
-              <Link to={LOGIN_PAGE} className={styles.btn}>
-                Go to login
-              </Link>
-            </div>
+            <MessageState
+              title="Your next trip is waiting."
+              message="Log in to see your bookings, trip details, and travel updates."
+              action={<Link to={LOGIN_PAGE} className={styles.exploreButton}>Go to login <ArrowUpRight size={17} /></Link>}
+            />
           )}
 
           {error && (
-            <div className={styles.message} role="alert">
-              {error}
-            </div>
+            <MessageState
+              title="We hit a little roadblock."
+              message={error}
+              action={<button type="button" className={styles.exploreButton} onClick={retry}>Try again <ArrowRight size={17} /></button>}
+            />
           )}
 
+          {ready && <StatsOverview bookings={bookings} />}
           {ready && bookings.length === 0 && <EmptyState />}
 
           {ready && selected && (
-            <div className={styles.layout}>
-              <TripList bookings={bookings} selectedId={selectedId} onSelect={setSelectedId} />
-              <TripDetails booking={selected} />
-            </div>
+            <>
+              <FeaturedTrip booking={selected} />
+              <TripInformation booking={selected} />
+              <TripCollection bookings={bookings} selectedId={selectedId} onSelect={setSelectedId} />
+            </>
           )}
         </main>
       </div>
