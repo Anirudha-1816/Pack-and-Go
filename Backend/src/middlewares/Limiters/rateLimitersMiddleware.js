@@ -32,16 +32,15 @@ export const loginRateLimiter = async (req, res, next) => {
   }
 };
 
-
-
-
 const otpLimiter = new RateLimiterMemory({
   points: 5,
   duration: 300, // 5 minutes
   blockDuration: 300, // Block for 5 minutes
 });
 
-const paymentLimiter = new RateLimiterMemory({ points: 10, duration: 60 });
+const paymentLimiter = new RateLimiterMemory({
+  points: 10, duration: 60 
+});
 
 export const paymentRateLimiter = async (req, res, next) => {
   try {

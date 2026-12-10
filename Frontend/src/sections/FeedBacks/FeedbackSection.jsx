@@ -138,7 +138,7 @@ export default function FeedbackSection({ onAddFeedback, onSeeAll, onTripClick }
     <section id="feedback" className={`fb-section ${isDragging ? "is-dragging" : ""}`}>
       {/* Top row: title + actions */}
       <header className="fb-header">
-        <h2 className="fb-title">Traveler reviews</h2>
+        <h2 className="fb-title"> What`s our users experience </h2>
 
         <div className="fb-header-actions">
           {hasManyTrips && (

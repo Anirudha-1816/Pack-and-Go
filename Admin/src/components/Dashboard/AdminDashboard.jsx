@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
   FaCalendarCheck,
@@ -7,10 +8,12 @@ import {
   FaArrowDown,
   FaArrowUp,
   FaUserClock,
-  FaRoute
+  FaRoute,
+  FaImages,
 } from "react-icons/fa";
 import styles from "./AdminDashboard.module.css";
 import UpComingTrips from "./components/UpComingTrips";
+import PendingFeedbackModal from "../../pages/Feedback/PendingFeedbackModal";
 
 const kpis = [
   { label: "Revenue", value: "₹4.82L", trend: "+12%", up: true, icon: <FaRupeeSign /> },
@@ -20,12 +23,7 @@ const kpis = [
 ];
 
 const quickActions = [
-  {
-    to: "/admin/add-package",
-    icon: <FaSuitcaseRolling />,
-    title: "Add a trip or experience",
-    description: "Create a new trip or hosted experience",
-  },
+ 
   {
     to: "/admin-managePackages",
     icon: <FaSuitcaseRolling />,
@@ -37,6 +35,12 @@ const quickActions = [
     icon: <FaCalendarCheck />,
     title: "Review bookings",
     description: "Check traveler reservations",
+  },
+  {
+    icon: <FaImages />,
+    title: "Moderate feedback",
+    description: "Approve traveler photos and videos",
+    action: "pending-feedback",
   },
   {
     to: "/admin/operator-requests ",
@@ -51,8 +55,10 @@ const quickActions = [
     description: "Review operator trips",
   }
 ];
+ 
 
 export default function AdminDashboard() {
+  const [pendingFeedbackOpen, setPendingFeedbackOpen] = useState(false);
 
   return (
     <div className={styles.dashboard}>
@@ -78,19 +84,37 @@ export default function AdminDashboard() {
           <p>Jump straight into the tasks you manage most.</p>
         </div>
         <div className={styles.actions}>
-          {quickActions.map((action) => (
-            <Link key={action.to} to={action.to} className={styles.action}>
-              <span className={styles.actionIcon}>{action.icon}</span>
-              <span>
-                <strong>{action.title}</strong>
-                <small>{action.description}</small>
-              </span>
-              <span className={styles.actionArrow} aria-hidden="true">→</span>
-            </Link>
-          ))}
+          {quickActions.map((action) => {
+            const content = (
+              <>
+                <span className={styles.actionIcon}>{action.icon}</span>
+                <span>
+                  <strong>{action.title}</strong>
+                  <small>{action.description}</small>
+                </span>
+                <span className={styles.actionArrow} aria-hidden="true">→</span>
+              </>
+            );
+
+            return action.to ? (
+              <Link key={action.to} to={action.to} className={styles.action}>
+                {content}
+              </Link>
+            ) : (
+              <button
+                key={action.action}
+                type="button"
+                onClick={() => setPendingFeedbackOpen(true)}
+                className={`${styles.action} ${styles.actionButton}`}
+              >
+                {content}
+              </button>
+            );
+          })}
         </div>
       </section>
       <UpComingTrips />
+      {pendingFeedbackOpen && <PendingFeedbackModal onClose={() => setPendingFeedbackOpen(false)} />}
     </div>
   );
 }

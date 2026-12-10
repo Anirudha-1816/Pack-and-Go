@@ -12,13 +12,14 @@ import HeroSlider from "../sections/Hero/HeroSlider";
 import AboutHero from "../Components/AboutUs/AboutHero";
 import NotFound from "../Utils/notFound/NotFound";
 import FeedbackSection from "../sections/FeedBacks/FeedbackSection";
+import FeedbackStage from "../sections/FeedBacks/FeedbackComponents/FeedbackStage";
 
 
 const AuthPage = lazy(() => import("../Pages/Auth/AuthPage"));
 const Contact = lazy(() => import("../Pages/Contacts/Contact"));
 const AboutUs = lazy(() => import("../Components/AboutUs/AboutUs"));
 const EventsPage = lazy(() => import("../Pages/Events/EventsPage"));
-const FeedbackPage = lazy(() => import("../Pages/Feedback/FeedbackPage"));
+const FeedbackPage = lazy(() => import("../Pages/FeedbackPage/FeedbackPage"));
 
 
 const TripDetails = lazy(() =>
@@ -75,6 +76,7 @@ export default function AppRoutes() {
         <Route path="know-us" element={<AboutUs />} />
         <Route path="/events" element={<EventsPage />} />
         <Route path="/feedback" element={<FeedbackPage />} />
+        <Route path="/feedback/check" element={<FeedbackStage />} />
          
 
         {/* Protected Routes: Logged-in users and admins */}

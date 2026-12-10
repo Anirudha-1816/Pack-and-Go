@@ -238,7 +238,7 @@ export default function FeedbackPage() {
           <div className="mb-8">
             <span className="mb-4 inline-flex items-center gap-2 rounded-full border border-[#e4e6e3] bg-[#e8eff1] px-4 py-2 text-sm font-semibold text-[#2f6b8a]">
               <Sparkles className="h-4 w-4" aria-hidden="true" />
-              Traveler Reviews
+              Traveler Reviews 
             </span>
 
             <h1 className={`${serifFont} mb-3 text-[clamp(2rem,4vw,3rem)] leading-[1.1]`}>

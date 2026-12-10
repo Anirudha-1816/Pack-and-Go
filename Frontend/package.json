@@ -20,6 +20,7 @@
     "react-icons": "^5.7.0",
     "react-router-dom": "^7.18.4",
     "react-toastify": "^11.1.0",
+    "sakura-rain": "^0.1.0",
     "tailwindcss": "^4.3.3",
     "zustand": "^5.0.15"
   },

@@ -1,117 +1,302 @@
+
 import mongoose from "mongoose";
+const { Schema } = mongoose;
 
-const feedbackSchema = new mongoose.Schema(
+/* =========================================
+   FEEDBACK MEDIA SCHEMA
+========================================= */
+
+const feedbackMediaSchema = new Schema(
   {
-    // User who submitted the feedback
-    user: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: [true, "User is required"],
-      index: true,
+    mediaType: {
+      type: String,
+      enum: ["image", "video"],
+      required: true,
     },
 
-    // Optional: associated trip/event
-    trip: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "Trip",
-      default: null,
-      index: true,
+    // Cloudinary secure URL
+    url: {
+      type: String,
+      required: true,
+      trim: true,
     },
 
-    // Rating 1-5
-    rating: {
+    // Cloudinary public ID (for deletion)
+    publicId: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    mimeType: {
+      type: String,
+      trim: true,
+    },
+
+    // File size in bytes
+    size: {
       type: Number,
-      required: [true, "Rating is required"],
-      min: [1, "Rating must be at least 1"],
-      max: [5, "Rating cannot exceed 5"],
+      min: 0,
     },
 
-    // Review title (optional)
-    title: {
-      type: String,
-      trim: true,
-      maxlength: [200, "Title cannot exceed 200 characters"],
+    // Video duration in seconds
+    duration: {
+      type: Number,
+      min: 0,
     },
 
-    // Review description
-    description: {
-      type: String,
-      required: [true, "Review description is required"],
-      trim: true,
-      maxlength: [5000, "Review cannot exceed 5000 characters"],
-      minlength: [10, "Review must be at least 10 characters"],
-    },
-
-    // Category of the feedback
-    category: {
-      type: String,
-      enum: [
-        "Curated Trips",
-        "Adventure & Outdoors",
-        "Festivals & Celebrations",
-        "Networking & Learning Meetups",
-        "Social Gatherings & Parties",
-        "Customer Support",
-      ],
-      default: "Curated Trips",
-    },
-
-    // Is this a verified booking review?
-    verified: {
-      type: Boolean,
-      default: false,
-    },
-
-    // Helpful count
-    helpful: {
+    // Maintains the original upload order
+    order: {
       type: Number,
       default: 0,
-    },
-
-    // Status for admin moderation
-    status: {
-      type: String,
-      enum: ["pending", "approved", "rejected"],
-      default: "pending",
-      index: true,
-    },
-
-    // Admin rejection reason
-    rejectionReason: {
-      type: String,
-      trim: true,
-      default: "",
-    },
-
-    // Admin can hide without deleting
-    isDeleted: {
-      type: Boolean,
-      default: false,
-      index: true,
+      min: 0,
     },
   },
   {
-    timestamps: true,
-    toJSON: { virtuals: true },
-    toObject: { virtuals: true },
+    _id: false,
   }
 );
 
-// Index for common queries
-feedbackSchema.index({ status: 1, isDeleted: 1, createdAt: -1 });
-feedbackSchema.index({ user: 1, createdAt: -1 });
-feedbackSchema.index({ trip: 1, createdAt: -1 });
-feedbackSchema.index({ category: 1, status: 1 });
 
-// Prevent duplicate reviews from same user for same trip
+/* =========================================
+   MAIN FEEDBACK SCHEMA
+========================================= */
+
+const feedbackSchema = new Schema(
+  {
+    /* -------------------------------------
+       USER INFORMATION
+    ------------------------------------- */
+
+    user: {
+      type: Schema.Types.ObjectId,
+      ref: "User",
+      required: true,
+    },
+
+
+    /* -------------------------------------
+       RESOURCE INFORMATION
+       Event categories are stored in the Trip collection too.
+    ------------------------------------- */
+
+    targetType: {
+      type: String,
+      enum: ["Trip", "Event"],
+      required: true,
+    },
+
+    targetId: {
+      type: Schema.Types.ObjectId,
+      ref: "Trip",
+      required: true,
+    },
+
+
+    /* -------------------------------------
+       FEEDBACK TYPE
+    ------------------------------------- */
+
+    feedbackType: {
+      type: String,
+      enum: ["NORMAL", "SPECIAL"],
+      required: true,
+    },
+
+
+    /* -------------------------------------
+       NORMAL FEEDBACK
+    ------------------------------------- */
+
+    rating: {
+      type: Number,
+      min: 1,
+      max: 5,
+
+      validate: {
+        validator: function (value) {
+          return value == null || Number.isInteger(value);
+        },
+        message: "Rating must be a whole number.",
+      },
+    },
+
+    comment: {
+      type: String,
+      trim: true,
+      maxlength: 2000,
+    },
+
+
+    /* -------------------------------------
+       SPECIAL FEEDBACK
+    ------------------------------------- */
+
+    title: {
+      type: String,
+      trim: true,
+      maxlength: 120,
+    },
+
+    media: {
+      type: [feedbackMediaSchema],
+      default: [],
+    },
+
+
+    /* -------------------------------------
+       MODERATION & VISIBILITY
+    ------------------------------------- */
+
+    moderationStatus: {
+      type: String,
+      enum: ["PENDING", "APPROVED", "REJECTED"],
+      default: "PENDING",
+    },
+
+    moderationNote: {
+      type: String,
+      trim: true,
+      maxlength: 500,
+    },
+
+    moderatedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Set by backend after verifying booking/participation
+    isVerified: {
+      type: Boolean,
+      default: false,
+    },
+  },
+
+  {
+    timestamps: true,
+  }
+);
+
+
+/* =========================================
+   CONDITIONAL VALIDATION
+========================================= */
+
+feedbackSchema.pre("validate", function () {
+  const isNormal = this.feedbackType === "NORMAL";
+  const isSpecial = this.feedbackType === "SPECIAL";
+
+  const hasComment =
+    typeof this.comment === "string" &&
+    this.comment.trim().length > 0;
+
+  const hasTitle =
+    typeof this.title === "string" &&
+    this.title.trim().length > 0;
+
+  // NORMAL FEEDBACK VALIDATION
+  if (isNormal) {
+    if (this.rating == null) {
+      this.invalidate(
+        "rating",
+        "Rating is required for normal feedback."
+      );
+    }
+
+    if (!hasComment) {
+      this.invalidate(
+        "comment",
+        "Please write your feedback."
+      );
+    }
+
+    if (hasTitle) {
+      this.invalidate(
+        "title",
+        "Title is only allowed for special feedback."
+      );
+    }
+
+    if (this.media && this.media.length > 0) {
+      this.invalidate(
+        "media",
+        "Media is not allowed in normal feedback."
+      );
+    }
+  }
+
+
+  // SPECIAL FEEDBACK VALIDATION
+  if (isSpecial) {
+    if (this.rating != null) {
+      this.invalidate(
+        "rating",
+        "Rating is not allowed in special feedback."
+      );
+    }
+
+    if (hasComment) {
+      this.invalidate(
+        "comment",
+        "Comment is not allowed in special feedback."
+      );
+    }
+
+    if (!this.media || this.media.length === 0) {
+      this.invalidate(
+        "media",
+        "At least one image or video is required."
+      );
+    }
+
+    // Maximum 10 images/videos per feedback
+    if (this.media && this.media.length > 10) {
+      this.invalidate(
+        "media",
+        "You can upload a maximum of 10 media files."
+      );
+    }
+  }
+});
+
+
+/* =========================================
+   DATABASE INDEXES
+========================================= */
+
+// Fetch feedback for a particular Trip or Event
+feedbackSchema.index({
+  targetType: 1,
+  targetId: 1,
+  moderationStatus: 1,
+  createdAt: -1,
+});
+
+// Fetch feedback submitted by a user
+feedbackSchema.index({
+  user: 1,
+  createdAt: -1,
+});
+
+// One feedback per user per Trip/Event
 feedbackSchema.index(
-  { user: 1, trip: 1 },
+  {
+    user: 1,
+    targetType: 1,
+    targetId: 1,
+  },
   {
     unique: true,
-    partialFilterExpression: { trip: { $ne: null } },
+    name: "unique_user_feedback_per_resource",
   }
 );
 
-const Feedback = mongoose.model("Feedback", feedbackSchema);
+
+/* =========================================
+   EXPORT MODEL
+========================================= */
+
+const Feedback =
+  mongoose.model("Feedback", feedbackSchema);
 
 export default Feedback;

@@ -1,23 +1,60 @@
 import axios from "axios";
 
-const apiFeedback = axios.create({
-  baseURL: `${import.meta.env.VITE_API_URL}/feedback`,
-  withCredentials: true,
-});
+// This is the ONLY file you need to adapt to your backend:
+// change the axios setup (baseURL / auth) and, if your field names differ, normalize().
+const api = axios.create({ baseURL: "/api", withCredentials: true });
 
-// Response interceptor: only treat 401/403 as auth failures
-apiFeedback.interceptors.response.use(
-  (response) => response,
-  (error) => {
-    const status = error.response?.status;
-    const isAuthError = status === 401 || status === 403;
+// Backend feedback -> the shape the UI uses ("user" and "targetId" must be populated)
+function normalize(item) {
+  const target = item.targetId || {};
+  return {
+    id: item._id,
+    feedbackType: item.feedbackType, // "NORMAL" | "SPECIAL"
+    targetType: item.targetType, // "Trip" | "Event"
+    targetId: target._id,
+    targetName: target.name || target.title || target.destination || "Trip",
+    targetImage: target.image || "",
+    user: { name: item.user?.name || "Traveler", image: item.user?.profileImage || "" },
+    rating: item.rating,
+    comment: item.comment,
+    title: item.title,
+    media: [...(item.media || [])].sort((a, b) => a.order - b.order),
+    isVerified: item.isVerified,
+    createdAt: item.createdAt,
+  };
+}
 
-    if (isAuthError) {
-      console.debug("Auth error intercepted (feedback):", status, error.response?.data?.message);
-    }
+// GET /feedback?feedbackType=&targetType=&targetId=&page=&limit=
+// Expected response: { data: [...], totalPages }. Only APPROVED items should come back.
+export async function getFeedback({ feedbackType, targetType, targetId, page }) {
+  const { data } = await api.get("/feedback", {
+    params: { feedbackType, targetType, targetId, page, limit: 12 },
+  });
+  return { items: data.data.map(normalize), totalPages: data.totalPages || 1 };
+}
 
-    return Promise.reject(error);
-  }
-);
+// GET /feedback/targets -> { data: [{ targetType: "Trip", targetId: "...", name: "..." }] }
+export async function getTargets() {
+  const { data } = await api.get("/feedback/targets");
+  return data.data;
+}
 
-export default apiFeedback;
+// POST /feedback/normal (JSON)
+export function createNormalFeedback({ target, rating, comment }) {
+  const [targetType, targetId] = target.split(":");
+  return api.post("/feedback/normal", { targetType, targetId, rating, comment });
+}
+
+// POST /feedback/special (multipart: targetType, targetId, title, media[])
+export function createSpecialFeedback({ target, title, files }, onProgress) {
+  const [targetType, targetId] = target.split(":");
+  const form = new FormData();
+  form.append("targetType", targetType);
+  form.append("targetId", targetId);
+  if (title) form.append("title", title);
+  files.forEach((file) => form.append("media", file));
+
+  return api.post("/feedback/special", form, {
+    onUploadProgress: (e) => e.total && onProgress(Math.round((e.loaded * 100) / e.total)),
+  });
+}
