@@ -448,7 +448,7 @@ export default function FeedbackPage() {
       {viewer && <MediaViewer media={viewer.media} startIndex={viewer.index} onClose={() => setViewer(null)} />}
 
       {notice && (
-        <p role="status" className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full bg-slate-900 px-5 py-3 text-sm text-white shadow-lg">
+        <p role="status" className="fixed bottom-4 left-1/2 z-50 max-w-[90vw] -translate-x-1/2 rounded-full bg-blue-300 px-5 py-3 text-sm text-blue-900 shadow-lg">
           {notice}
         </p>
       )}

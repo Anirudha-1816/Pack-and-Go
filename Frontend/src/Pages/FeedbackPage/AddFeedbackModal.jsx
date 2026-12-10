@@ -200,7 +200,7 @@ function SpecialFeedbackForm({ targets, onDone }) {
    ============================================================ */
 
 const TITLES = {
-  choose: "Share your experience",
+  choose: "Share your experience ",
   normal: "Rate your trip",
   special: "Share photos and videos",
 };

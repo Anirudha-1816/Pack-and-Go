@@ -32,18 +32,6 @@
   color: var(--sidebar-text);
   background: var(--sidebar-surface);
   box-shadow: 0 16px 40px rgba(20, 38, 43, 0.14);
-  transform: translateX(calc(-100% - 1rem));
-  transition: transform 200ms ease;
-}
-
-.layout[data-mobile-open="true"] .sidebar {
-  transform: translateX(0);
-}
-
-@media (min-width: 1024px) {
-  .sidebar {
-    transform: none;
-  }
 }
 
 .sidebarInner {
@@ -97,11 +85,34 @@
   gap: 0.25rem;
   padding: 1rem 0.25rem;
   overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: #c9d6d1 transparent;
+}
+
+.navigation::-webkit-scrollbar {
+  width: 6px;
+}
+
+.navigation::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.navigation::-webkit-scrollbar-thumb {
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: #c9d6d1;
+  background-clip: padding-box;
+}
+
+.navigation::-webkit-scrollbar-thumb:hover {
+  background: #9fb5ad;
+  background-clip: padding-box;
 }
 
 .navLink,
 .logoutButton {
   display: flex;
+  width: 100%;
   min-height: 2.9rem;
   align-items: center;
   gap: 0.75rem;
@@ -115,6 +126,7 @@
   font: inherit;
   font-size: 0.875rem;
   font-weight: 600;
+  cursor: pointer;
   transition: color 150ms ease, background 150ms ease;
 }
 
@@ -232,8 +244,6 @@
   padding: 1rem;
   margin-left: calc(var(--sidebar-width) + 2rem);
   position:sticky;
-  
-  
 }
 
 .header {
@@ -249,24 +259,6 @@
   background: rgba(250, 250, 247, 0.94);
   backdrop-filter: blur(12px);
   border-radius: 0.75rem 0.75rem 0 0;
-}
-
-.menuButton {
-  display: none;
-  width: 2.65rem;
-  height: 2.65rem;
-  flex: 0 0 2.65rem;
-  place-items: center;
-  border: 0;
-  border-radius: 999px;
-  color: var(--sidebar-text);
-  background: var(--sidebar-raised);
-  cursor: pointer;
-  transition: background 150ms ease;
-}
-
-.menuButton:hover {
-  background: var(--sidebar-border);
 }
 
 .headerTitle {
@@ -336,10 +328,6 @@
   to { opacity: 1; transform: translateY(0); }
 }
 
-.overlay {
-  display: none;
-}
-
 .layout a:focus-visible,
 .layout button:focus-visible {
   outline: 3px solid rgba(15, 92, 90, 0.6);
@@ -347,25 +335,12 @@
 }
 
 @media (max-width: 1023px) {
-  .menuButton {
-    display: grid;
+  .sidebar {
+    display: none;
   }
 
   .page {
     margin-left: 0;
-  }
-
-  .overlay {
-    position: fixed;
-    z-index: 35;
-    inset: 0;
-    display: block;
-    border: 0;
-    background: rgba(13, 32, 45, 0.48);
-  }
-
-  .layout[data-mobile-open="false"] .overlay {
-    display: none;
   }
 }
 
@@ -393,8 +368,7 @@
 
   .sidebar,
   .navLink,
-  .logoutButton,
-  .menuButton {
+  .logoutButton {
     transition: none;
   }
 }

@@ -18,6 +18,7 @@ import {
   getFeedbackForModeration,
   getFeedbackPage,
   getFeedbackTargets,
+  getFeedbackTrips,
   moderateFeedback,
 } from "../../controllers/components/feedbackPageController.js";
 import { uploadFeedbackFiles } from "../../middlewares/Uploads/feedbackUploadMiddleware.js";
@@ -29,6 +30,7 @@ const feedbackRouter = express.Router();
 // Public routes
 feedbackRouter.get("/targets", getFeedbackTargets);
 feedbackRouter.get("/page", getFeedbackPage);
+feedbackRouter.get("/landing", getFeedbackTrips);
 feedbackRouter.get("/", getAllFeedback);
 feedbackRouter.get("/stats", getFeedbackStats);
 

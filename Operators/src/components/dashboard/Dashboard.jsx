@@ -835,7 +835,7 @@ export default function OperatorDashboard() {
                     <h2 className={styles.sectionHeaderTitle}>Your next trips & experiences</h2>
 
                     <button className={styles.sectionHeaderLink} onClick={() => setTab("trips")}>
-                      See all
+                      See all 
                     </button>
                   </div>
 

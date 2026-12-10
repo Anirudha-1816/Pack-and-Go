@@ -1,3 +1,4 @@
+/* eslint-disable react-hooks/set-state-in-effect */
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { FaSpinner } from "react-icons/fa";
@@ -104,12 +105,21 @@ const TABS = [
   { id: "system", label: "System info", Icon: FaServer },
 ];
 
+// ---------- Shared Tailwind classes ----------
+// Green (#00483a) is the main color. Coral (#f97316) is only used for focus rings and the "unsaved changes" hint.
+const focusRing = "focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-orange-500/25";
 const inputClass =
-  "mt-1 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition placeholder:text-slate-400 focus:border-teal-700 focus:ring-2 focus:ring-teal-700/15";
-const buttonPrimary =
-  "rounded-lg bg-teal-800 px-4 py-2.5 text-sm font-medium text-white transition hover:bg-teal-900 disabled:cursor-not-allowed disabled:opacity-50";
-const buttonSecondary =
-  "rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-medium text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+  "mt-1.5 w-full rounded-lg border border-slate-300 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition placeholder:text-slate-400 focus:border-orange-500 focus:ring-4 focus:ring-orange-500/15 disabled:cursor-not-allowed disabled:bg-slate-50 disabled:text-slate-500";
+const buttonPrimary = `rounded-lg bg-[#00483a] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#003a2e] disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+const buttonSecondary = `rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 ${focusRing}`;
+const statBox = "rounded-xl border border-slate-200 bg-slate-50 p-4";
+
+// How the left menu is grouped (ids come from TABS above)
+const NAV_GROUPS = [
+  { title: "Account", ids: ["profile", "notifications", "security"] },
+  { title: "Platform", ids: ["platform", "payments", "policies"] },
+  { title: "System", ids: ["logs", "system"] },
+];
 
 function readInitialSettings() {
   if (typeof window === "undefined") return DEFAULT_SETTINGS;
@@ -129,17 +139,19 @@ function readInitialSettings() {
   }
 }
 
-function Card({ title, description, children, action }) {
+// A settings card: title on top, content in the middle, optional footer for the save buttons
+function Card({ title, description, children, action, footer }) {
   return (
-    <section className="rounded-2xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6">
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold text-slate-900">{title}</h2>
-          {description && <p className="mt-1 text-sm text-slate-500">{description}</p>}
+    <section className="overflow-hidden rounded-xl border border-slate-200 bg-white">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-200 px-5 py-4 sm:px-6">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-slate-900">{title}</h2>
+          {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
         </div>
         {action}
       </div>
-      <div className="mt-5">{children}</div>
+      <div className="px-5 py-5 sm:px-6">{children}</div>
+      {footer && <div className="border-t border-slate-200 bg-slate-50 px-5 py-3 sm:px-6">{footer}</div>}
     </section>
   );
 }
@@ -149,36 +161,43 @@ function Field({ label, error, hint, children }) {
     <div className="min-w-0">
       <label className="text-sm font-medium text-slate-700">{label}</label>
       {children}
-      {hint && <p className="mt-1 text-xs text-slate-500">{hint}</p>}
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {hint && <p className="mt-1.5 text-xs text-slate-500">{hint}</p>}
+      {error && <p className="mt-1.5 text-xs text-red-600">{error}</p>}
     </div>
   );
 }
 
-function Badge({ children, tone = "neutral" }) {
+function Badge({ children, tone = "neutral", dot = false }) {
   const tones = {
-    success: "bg-emerald-50 text-emerald-700",
-    danger: "bg-red-50 text-red-700",
-    warning: "bg-amber-50 text-amber-700",
-    neutral: "bg-slate-100 text-slate-600",
-    info: "bg-sky-50 text-sky-700",
+    success: "bg-emerald-50 text-emerald-700 ring-emerald-600/20",
+    danger: "bg-red-50 text-red-700 ring-red-600/20",
+    warning: "bg-amber-50 text-amber-700 ring-amber-600/20",
+    neutral: "bg-slate-100 text-slate-600 ring-slate-500/20",
+    info: "bg-sky-50 text-sky-700 ring-sky-600/20",
   };
-  return <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${tones[tone] || tones.neutral}`}>{children}</span>;
+  return (
+    <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-xs font-medium ring-1 ring-inset ${tones[tone] || tones.neutral}`}>
+      {dot && <span className="h-1.5 w-1.5 rounded-full bg-current" aria-hidden="true" />}
+      {children}
+    </span>
+  );
 }
 
+// A quiet info note (used once at the top of the page)
 function DemoNotice({ children = "Demo preview — changes are saved only in this browser." }) {
   return (
-    <div className="mb-4 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-800">
-      {children}
+    <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-600">
+      <span aria-hidden="true" className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-slate-400 text-[10px] font-bold text-white">i</span>
+      <p>{children}</p>
     </div>
   );
 }
 
 function Toggle({ title, description, checked, onChange }) {
   return (
-    <div className="flex items-center justify-between gap-4 py-4">
+    <div className="flex items-center justify-between gap-4 py-4 first:pt-0 last:pb-0">
       <div className="min-w-0">
-        <p className="text-sm font-semibold text-slate-900">{title}</p>
+        <p className="text-sm font-medium text-slate-900">{title}</p>
         {description && <p className="mt-0.5 text-sm text-slate-500">{description}</p>}
       </div>
       <button
@@ -187,7 +206,7 @@ function Toggle({ title, description, checked, onChange }) {
         aria-checked={checked}
         aria-label={title}
         onClick={() => onChange(!checked)}
-        className={`relative h-6 w-11 shrink-0 rounded-full transition ${checked ? "bg-teal-700" : "bg-slate-300"}`}
+        className={`relative h-6 w-11 shrink-0 rounded-full transition ${focusRing} ${checked ? "bg-[#00483a]" : "bg-slate-300"}`}
       >
         <span className={`absolute left-0.5 top-0.5 h-5 w-5 rounded-full bg-white shadow transition-transform ${checked ? "translate-x-5" : "translate-x-0"}`} />
       </button>
@@ -216,21 +235,23 @@ function ImagePicker({ value, onChange, fallback, rounded = false, onError }) {
 
   return (
     <div className="flex flex-wrap items-center gap-4">
-      <div className={`flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden bg-teal-50 text-2xl font-semibold text-teal-800 ${rounded ? "rounded-full" : "rounded-xl"}`}>
+      <div className={`flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden bg-[#e6f0ed] text-2xl font-semibold text-[#00483a] ${rounded ? "rounded-full" : "rounded-xl"}`}>
         {value ? <img src={value} alt="Selected preview" className="h-full w-full object-cover" /> : fallback}
       </div>
-      <div className="flex flex-wrap gap-2">
-        <label className="cursor-pointer rounded-lg border border-slate-300 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50">
-          Choose image
-          <input type="file" accept="image/*" onChange={handleFile} className="sr-only" />
-        </label>
-        {value && (
-          <button type="button" onClick={() => onChange("")} className="rounded-lg px-3 py-2 text-sm font-medium text-red-600 hover:bg-red-50">
-            Remove
-          </button>
-        )}
+      <div>
+        <div className="flex flex-wrap gap-2">
+          <label className="cursor-pointer rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
+            Choose image
+            <input type="file" accept="image/*" onChange={handleFile} className="sr-only" />
+          </label>
+          {value && (
+            <button type="button" onClick={() => onChange("")} className={`rounded-lg px-3.5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 ${focusRing}`}>
+              Remove
+            </button>
+          )}
+        </div>
+        <p className="mt-2 text-xs text-slate-500">Image preview only. Maximum file size: 2 MB.</p>
       </div>
-      <p className="w-full text-xs text-slate-500">Image preview only. Maximum file size: 2 MB.</p>
     </div>
   );
 }
@@ -239,12 +260,12 @@ function ConfirmModal({ title, description, onConfirm, onClose }) {
   return (
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4" role="presentation">
       <button type="button" aria-label="Close dialog" className="absolute inset-0 bg-slate-950/40 backdrop-blur-sm" onClick={onClose} />
-      <div role="dialog" aria-modal="true" aria-labelledby="confirm-title" className="relative w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+      <div role="dialog" aria-modal="true" aria-labelledby="confirm-title" className="relative w-full max-w-md rounded-xl bg-white p-6 shadow-2xl">
         <h2 id="confirm-title" className="text-lg font-semibold text-slate-900">{title}</h2>
         <p className="mt-2 text-sm leading-6 text-slate-500">{description}</p>
         <div className="mt-6 flex justify-end gap-3">
           <button type="button" onClick={onClose} className={buttonSecondary}>Cancel</button>
-          <button type="button" onClick={onConfirm} className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700">Continue</button>
+          <button type="button" onClick={onConfirm} className="rounded-lg bg-red-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-red-700 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-500/30">Continue</button>
         </div>
       </div>
     </div>
@@ -342,6 +363,7 @@ export default function AdminSettings() {
       reviews: p.reviews ?? "flagged",
       suspension: p.suspension ?? "reports",
     };
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     setSettings((s) => ({ ...s, policies: nextPolicies }));
     setSavedSettings((s) => ({ ...s, policies: nextPolicies }));
   }, [policiesResponse]);
@@ -456,12 +478,12 @@ export default function AdminSettings() {
       { currentPassword: password.current, newPassword: password.next, confirmPassword: password.confirm },
       {
         onSuccess: (res) => {
-        setPassword({ current: "", next: "", confirm: "" });
-        setPasswordErrors({});
-        notify(res.message || "Password updated successfully", "success");
+          setPassword({ current: "", next: "", confirm: "" });
+          setPasswordErrors({});
+          notify(res.message || "Password updated successfully", "success");
         },
         onError: (err) => {
-        notify(err.response?.data?.message || "Failed to update password", "error");
+          notify(err.response?.data?.message || "Failed to update password", "error");
         },
       }
     );
@@ -505,51 +527,76 @@ export default function AdminSettings() {
     }
   };
 
-  const renderSaveActions = (section) => (
-    <div className="flex flex-wrap justify-end gap-3">
-      <button type="button" onClick={cancelChanges} disabled={!isDirty} className={buttonSecondary}>Discard changes</button>
-      <button type="button" onClick={() => saveSettings(section)} disabled={!isDirty} className={buttonPrimary}>Save changes</button>
+  // Save / discard buttons shown in the footer of a card
+  const renderSaveActions = (section, { saving = false, saveLabel = "Save changes" } = {}) => (
+    <div className="flex flex-wrap items-center justify-end gap-3">
+      {isDirty && (
+        <span className="mr-auto flex items-center gap-2 text-sm text-slate-600">
+          <span className="h-2 w-2 rounded-full bg-orange-500" aria-hidden="true" />
+          Unsaved changes
+        </span>
+      )}
+      <button type="button" onClick={cancelChanges} disabled={!isDirty || saving} className={buttonSecondary}>Discard changes</button>
+      <button type="button" onClick={() => saveSettings(section)} disabled={!isDirty || saving} className={buttonPrimary}>{saveLabel}</button>
     </div>
   );
 
+  const tableWrap = "overflow-x-auto rounded-lg border border-slate-200";
+  const tableHead = "bg-slate-50 text-xs font-medium text-slate-500";
+
   return (
-    <div className="mx-auto w-full max-w-7xl p-4 sm:p-6 lg:p-8">
-      <div className="mb-6 flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-slate-900 sm:text-3xl">Settings</h1>
-          <p className="mt-1 text-sm text-slate-500">Manage your Pack&Go admin preferences and platform configuration.</p>
-        </div>
-        <Badge tone="warning">Frontend demo</Badge>
+    <div className="mx-auto w-full max-w-6xl p-4 sm:p-6 lg:p-8">
+      {/* ---------- Page heading ---------- */}
+      <header className="mb-6">
+        <h1 className="text-2xl font-semibold text-slate-900 sm:text-3xl">Settings</h1>
+        <p className="mt-1 text-sm text-slate-500">Manage your Pack&Go admin preferences and platform configuration.</p>
+      </header>
+
+      <div className="mb-6 ">
+        <DemoNotice className=" text-red-500">
+          Profile, password, policies and activity logs are connected to the backend.
+          Sections marked Demo use sample data saved only in this browser.
+        </DemoNotice>
       </div>
 
-      <DemoNotice>
-        Profile (fetch), Change password, Policies, and Activity logs are connected to the backend.
-        Other sections use local demo data only.
-      </DemoNotice>
-
-      <div className="flex flex-col gap-6 lg:flex-row">
-        <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto pb-1 lg:w-64 lg:shrink-0 lg:flex-col lg:overflow-visible lg:pb-0">
-          {TABS.map(({ id, label, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              onClick={() => setActiveTab(id)}
-              aria-current={activeTab === id ? "page" : undefined}
-              className={`flex shrink-0 items-center gap-3 rounded-xl px-4 py-3 text-left text-sm font-medium transition ${activeTab === id ? "bg-teal-50 text-teal-800" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
-            >
-              <Icon className="shrink-0" />
-              {label}
-            </button>
+      <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
+        {/* ---------- Left menu (scrolls sideways on phones) ---------- */}
+        <nav aria-label="Settings sections" className="flex gap-1 overflow-x-auto border-b border-slate-200 pb-2 lg:sticky lg:top-6 lg:w-60 lg:shrink-0 lg:flex-col lg:gap-6 lg:self-start lg:overflow-visible lg:border-0 lg:pb-0">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="flex gap-1 lg:flex-col">
+              <p className="hidden px-3 pb-1 text-xs font-semibold text-slate-400 lg:block">{group.title}</p>
+              {group.ids.map((id) => {
+                const { label, Icon } = TABS.find((tab) => tab.id === id);
+                const active = activeTab === id;
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    onClick={() => setActiveTab(id)}
+                    aria-current={active ? "page" : undefined}
+                    className={`flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2.5 text-left text-sm font-medium transition ${focusRing} ${active ? "bg-[#e6f0ed] text-[#00483a]" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}
+                  >
+                    <Icon className="shrink-0 text-base" />
+                    {label}
+                  </button>
+                );
+              })}
+            </div>
           ))}
         </nav>
 
-        <main className="min-w-0 flex-1 space-y-6">
+        {/* ---------- Content ---------- */}
+        <div className="min-w-0 flex-1 space-y-6">
           {activeTab === "profile" && (
             <>
-              <Card title="Admin profile" description="Update the profile details shown in this demo.">
+              <Card
+                title="Admin profile"
+                description="Name and email come from your account. Phone and photo are saved only in this browser."
+                footer={!profileLoading && !profileError ? renderSaveActions("profile") : null}
+              >
                 {profileLoading ? (
                   <div className="flex items-center justify-center py-8">
-                    <FaSpinner className="animate-spin text-2xl text-teal-700" />
+                    <FaSpinner className="animate-spin text-2xl text-[#00483a]" />
                     <span className="ml-2 text-sm text-slate-500">Loading profile...</span>
                   </div>
                 ) : profileError ? (
@@ -558,42 +605,23 @@ export default function AdminSettings() {
                   </p>
                 ) : (
                   <>
-                    <p className="text-sm text-teal-700 font-medium mb-4">Name and email loaded from backend. Phone and photo are local demo values.</p>
                     <ImagePicker value={settings.profile.photo} onChange={(value) => updateSection("profile", "photo", value)} fallback={(settings.profile.name.trim()[0] || "A").toUpperCase()} rounded onError={(message) => notify(message, "error")} />
-                    <div className="mt-5 grid gap-4 sm:grid-cols-2">
-                      <Field label="Full name" error={errors.name}>
+                    <div className="mt-6 grid gap-4 sm:grid-cols-2">
+                      <Field label="Full name" error={errors.name} hint="Loaded from your account.">
                         <input className={inputClass} value={settings.profile.name} onChange={(e) => updateSection("profile", "name", e.target.value)} placeholder="Enter admin name" disabled />
                       </Field>
-                      <Field label="Email address" error={errors.email}>
+                      <Field label="Email address" error={errors.email} hint="Loaded from your account.">
                         <input type="email" className={inputClass} value={settings.profile.email} onChange={(e) => updateSection("profile", "email", e.target.value)} placeholder="admin@example.com" disabled />
                       </Field>
                       <Field label="Contact number" error={errors.phone}>
                         <input type="tel" className={inputClass} value={settings.profile.phone} onChange={(e) => updateSection("profile", "phone", e.target.value)} placeholder="Enter phone number" />
                       </Field>
                     </div>
-                    <div className="mt-5">{renderSaveActions("profile")}</div>
                   </>
                 )}
               </Card>
 
-              <Card title="Account preview" description="Preview of the profile information currently entered above.">
-                <div className="flex flex-wrap items-center gap-4 rounded-xl bg-slate-50 p-4">
-                  <div className="flex h-14 w-14 items-center justify-center overflow-hidden rounded-full bg-teal-100 font-semibold text-teal-800">
-                    {settings.profile.photo ? <img src={settings.profile.photo} alt="Admin profile" className="h-full w-full object-cover" /> : (settings.profile.name.trim()[0] || "A").toUpperCase()}
-                  </div>
-                  <div className="min-w-0">
-                    <p className="truncate font-semibold text-slate-900">{settings.profile.name || "Admin name"}</p>
-                    <p className="truncate text-sm text-slate-500">{settings.profile.email || "admin@example.com"}</p>
-                    <p className="truncate text-sm text-slate-500">{settings.profile.phone || "No contact number"}</p>
-                  </div>
-                </div>
-                <div className="mt-4 grid gap-2 text-sm text-slate-500 sm:grid-cols-2">
-                  <p>Account created: <span className="font-medium text-slate-800">Demo information</span></p>
-                  <p>Last login: <span className="font-medium text-slate-800">Demo information</span></p>
-                </div>
-              </Card>
-
-              <Card title="Change password" description="Connected to backend.">
+              <Card title="Change password" description="Use at least 8 characters." action={<Badge tone="success" dot>Connected</Badge>}>
                 <form onSubmit={changePassword} className="max-w-xl space-y-4">
                   <Field label="Current password" error={passwordErrors.current}>
                     <input type="password" autoComplete="current-password" className={inputClass} value={password.current} onChange={(e) => setPassword((p) => ({ ...p, current: e.target.value }))} disabled={passwordLoading} />
@@ -611,26 +639,23 @@ export default function AdminSettings() {
           )}
 
           {activeTab === "notifications" && (
-            <Card title="Notification preferences" description="Choose which demo notifications you would like to receive.">
-              <DemoNotice />
+            <Card title="Notification preferences" description="Choose which notifications you would like to receive." action={<Badge dot>Demo</Badge>} footer={renderSaveActions("notifications")}>
               <div className="divide-y divide-slate-100">
                 <Toggle title="New bookings" description="When a customer makes a booking." checked={settings.notifications.newBookings} onChange={(v) => updateSection("notifications", "newBookings", v)} />
                 <Toggle title="Operator registration requests" description="When an operator submits a registration request." checked={settings.notifications.operatorRequests} onChange={(v) => updateSection("notifications", "operatorRequests", v)} />
                 <Toggle title="New feedback" description="When a customer submits feedback or a review." checked={settings.notifications.newFeedback} onChange={(v) => updateSection("notifications", "newFeedback", v)} />
                 <Toggle title="New event submissions" description="When an operator creates or submits an event." checked={settings.notifications.newEvents} onChange={(v) => updateSection("notifications", "newEvents", v)} />
-                <Toggle title="Payment notifications" description="Demo alerts for payment-related activity." checked={settings.notifications.payments} onChange={(v) => updateSection("notifications", "payments", v)} />
+                <Toggle title="Payment notifications" description="Alerts for payment-related activity." checked={settings.notifications.payments} onChange={(v) => updateSection("notifications", "payments", v)} />
                 <Toggle title="Email notifications" description="Preference preview for email alerts." checked={settings.notifications.emailAlerts} onChange={(v) => updateSection("notifications", "emailAlerts", v)} />
                 <Toggle title="In-app notifications" description="Preference preview for notifications inside the admin portal." checked={settings.notifications.inAppAlerts} onChange={(v) => updateSection("notifications", "inAppAlerts", v)} />
               </div>
-              <div className="mt-5">{renderSaveActions("notifications")}</div>
             </Card>
           )}
 
           {activeTab === "platform" && (
-            <Card title="Platform configuration" description="Edit the sample public-facing Pack&Go information.">
-              <DemoNotice>These values are saved locally for preview and do not change the live website.</DemoNotice>
+            <Card title="Platform configuration" description="Sample public-facing Pack&Go information. It does not change the live website." action={<Badge dot>Demo</Badge>} footer={renderSaveActions("platform")}>
               <ImagePicker value={settings.platform.logo} onChange={(value) => updateSection("platform", "logo", value)} fallback={(settings.platform.name.trim()[0] || "P").toUpperCase()} onError={(message) => notify(message, "error")} />
-              <div className="mt-5 grid gap-4 sm:grid-cols-2">
+              <div className="mt-6 grid gap-4 sm:grid-cols-2">
                 <Field label="Platform name" error={errors.platformName}>
                   <input className={inputClass} value={settings.platform.name} onChange={(e) => updateSection("platform", "name", e.target.value)} />
                 </Field>
@@ -646,25 +671,22 @@ export default function AdminSettings() {
                   <input type="tel" className={inputClass} value={settings.platform.supportPhone} onChange={(e) => updateSection("platform", "supportPhone", e.target.value)} />
                 </Field>
               </div>
-              <div className="mt-5 border-t border-slate-100">
+              <div className="mt-6 border-t border-slate-100 pt-4">
                 <Toggle title="Maintenance mode" description="Visual preview only. This will not affect the live user website." checked={settings.platform.maintenance} onChange={handleMaintenanceToggle} />
               </div>
-              <div className="mt-5">{renderSaveActions("platform")}</div>
             </Card>
           )}
 
           {activeTab === "payments" && (
             <>
-              <Card title="Payment gateway status" description="Illustrative payment configuration; no gateway connection is made.">
-                <DemoNotice>Payment gateway status below is not live and does not verify your Stripe account.</DemoNotice>
+              <Card title="Payment gateway status" description="Illustrative only. No gateway connection is made and your Stripe account is not verified." action={<Badge dot>Demo</Badge>}>
                 <div className="grid gap-4 sm:grid-cols-3">
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-sm text-slate-500">Stripe</p><div className="mt-2"><Badge tone="warning">Demo status</Badge></div></div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-sm text-slate-500">Payment gateway</p><div className="mt-2"><Badge>Not checked</Badge></div></div>
-                  <div className="rounded-xl border border-slate-200 bg-slate-50 p-4"><p className="text-sm text-slate-500">Currency</p><p className="mt-2 font-semibold text-slate-900">INR (₹)</p></div>
+                  <div className={statBox}><p className="text-sm text-slate-500">Stripe</p><div className="mt-2"><Badge tone="warning" dot>Demo status</Badge></div></div>
+                  <div className={statBox}><p className="text-sm text-slate-500">Payment gateway</p><div className="mt-2"><Badge dot>Not checked</Badge></div></div>
+                  <div className={statBox}><p className="text-sm text-slate-500">Currency</p><p className="mt-2 font-semibold text-slate-900">INR (₹)</p></div>
                 </div>
               </Card>
-              <Card title="Fees, tax and refunds" description="Edit sample values to preview how payment settings could look.">
-                <DemoNotice>Changing these values here does not affect checkout prices, taxes, or refunds.</DemoNotice>
+              <Card title="Fees, tax and refunds" description="Sample values. They do not affect checkout prices, taxes, or refunds." action={<Badge dot>Demo</Badge>} footer={renderSaveActions("payments")}>
                 <div className="grid gap-4 sm:grid-cols-3">
                   <Field label="Service fee (%)" error={errors.serviceFee}><input type="number" min="0" max="100" step="0.1" className={inputClass} value={settings.payments.serviceFee} onChange={(e) => updateSection("payments", "serviceFee", e.target.value)} /></Field>
                   <Field label="Tax / GST (%)" error={errors.tax}><input type="number" min="0" max="100" step="0.1" className={inputClass} value={settings.payments.tax} onChange={(e) => updateSection("payments", "tax", e.target.value)} /></Field>
@@ -673,7 +695,6 @@ export default function AdminSettings() {
                 <div className="mt-4">
                   <Field label="Refund policy"><textarea rows={4} className={inputClass} value={settings.payments.refundPolicy} onChange={(e) => updateSection("payments", "refundPolicy", e.target.value)} /></Field>
                 </div>
-                <div className="mt-5">{renderSaveActions("payments")}</div>
               </Card>
             </>
           )}
@@ -683,7 +704,7 @@ export default function AdminSettings() {
               {policiesLoading ? (
                 <Card title="Loading policies...">
                   <div className="flex items-center justify-center py-8">
-                    <FaSpinner className="animate-spin text-2xl text-teal-700" />
+                    <FaSpinner className="animate-spin text-2xl text-[#00483a]" />
                     <span className="ml-2 text-sm text-slate-500">Loading...</span>
                   </div>
                 </Card>
@@ -695,24 +716,23 @@ export default function AdminSettings() {
                 </Card>
               ) : (
                 <>
-                  <Card title="Registration and approval" description="Backend-connected policy controls.">
+                  <Card title="Registration and approval" description="Control who can sign up and publish." action={<Badge tone="success" dot>Connected</Badge>}>
                     <div className="divide-y divide-slate-100">
                       <Toggle title="User registration" description="Allow new users to create accounts." checked={settings.policies.userSignup} onChange={(v) => updateSection("policies", "userSignup", v)} />
                       <Toggle title="Operator registration" description="Allow new operators to register." checked={settings.policies.operatorSignup} onChange={(v) => updateSection("policies", "operatorSignup", v)} />
                       <Toggle title="Operator approval required" description="Require admin approval before an operator can publish trips or events." checked={settings.policies.operatorApproval} onChange={(v) => updateSection("policies", "operatorApproval", v)} />
                     </div>
                   </Card>
-                  <Card title="Platform policies" description="Sample policy choices for bookings, reviews, and account moderation.">
+                  <Card
+                    title="Platform policies"
+                    description="Choices for bookings, reviews, and account moderation."
+                    action={<Badge tone="success" dot>Connected</Badge>}
+                    footer={renderSaveActions("policies", { saving: policiesSaving, saveLabel: policiesSaving ? "Saving..." : "Save policies" })}
+                  >
                     <div className="grid gap-4 md:grid-cols-3">
                       <Field label="Booking cancellation"><select className={inputClass} value={settings.policies.cancellation} onChange={(e) => updateSection("policies", "cancellation", e.target.value)}><option value="flexible">Flexible</option><option value="moderate">Moderate</option><option value="strict">Strict</option></select></Field>
                       <Field label="Review moderation"><select className={inputClass} value={settings.policies.reviews} onChange={(e) => updateSection("policies", "reviews", e.target.value)}><option value="auto">Publish immediately</option><option value="flagged">Hold flagged reviews</option><option value="all">Approve every review</option></select></Field>
                       <Field label="Account suspension"><select className={inputClass} value={settings.policies.suspension} onChange={(e) => updateSection("policies", "suspension", e.target.value)}><option value="manual">Manual review only</option><option value="reports">After multiple reports</option><option value="strict">After a serious report</option></select></Field>
-                    </div>
-                    <div className="mt-5">
-                      <div className="flex flex-wrap justify-end gap-3">
-                        <button type="button" onClick={cancelChanges} disabled={!isDirty || policiesSaving} className={buttonSecondary}>Discard changes</button>
-                        <button type="button" onClick={() => saveSettings("policies")} disabled={!isDirty || policiesSaving} className={buttonPrimary}>{policiesSaving ? "Saving..." : "Save policies"}</button>
-                      </div>
                     </div>
                   </Card>
                 </>
@@ -722,56 +742,97 @@ export default function AdminSettings() {
 
           {activeTab === "security" && (
             <>
-              <Card title="Two-factor authentication" description="Interactive demonstration of a security preference.">
-                <DemoNotice>This switch does not enable real two-factor authentication.</DemoNotice>
+              <Card title="Two-factor authentication" description="This switch does not enable real two-factor authentication." action={<Badge dot>Demo</Badge>}>
                 <Toggle title={twoFactor ? "Two-factor authentication enabled (demo)" : "Two-factor authentication disabled (demo)"} description="No verification method is configured." checked={twoFactor} onChange={setTwoFactor} />
               </Card>
-              <Card title="Active sessions" description="Sample devices signed in to the admin account.">
-                <DemoNotice>These are sample sessions, not real devices connected to your account.</DemoNotice>
+              <Card
+                title="Active sessions"
+                description="Sample devices, not real devices connected to your account."
+                action={<Badge dot>Demo</Badge>}
+                footer={
+                  <div className="flex justify-end">
+                    <button type="button" disabled={sessions.every((session) => session.current)} onClick={() => setConfirm({ title: "End all other sessions?", description: "This only removes sample sessions from this page. It will not log out any real device.", onConfirm: () => { setSessions((current) => current.filter((session) => session.current)); setConfirm(null); notify("Demo sessions cleared.", "info"); } })} className="rounded-lg border border-red-200 bg-white px-4 py-2.5 text-sm font-semibold text-red-600 transition hover:bg-red-50 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-500/20 disabled:cursor-not-allowed disabled:opacity-50">Log out other sessions (demo)</button>
+                  </div>
+                }
+              >
                 <ul className="divide-y divide-slate-100">
                   {sessions.map((session) => (
-                    <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-4">
-                      <div><p className="text-sm font-semibold text-slate-900">{session.device}</p><p className="mt-1 text-sm text-slate-500">{session.location} · {session.lastActive}</p></div>
-                      <div className="flex items-center gap-2">{session.current ? <Badge tone="success">This device</Badge> : <Badge>Other session</Badge>}</div>
+                    <li key={session.id} className="flex flex-wrap items-center justify-between gap-3 py-4 first:pt-0 last:pb-0">
+                      <div><p className="text-sm font-medium text-slate-900">{session.device}</p><p className="mt-0.5 text-sm text-slate-500">{session.location} · {session.lastActive}</p></div>
+                      {session.current ? <Badge tone="success" dot>This device</Badge> : <Badge>Other session</Badge>}
                     </li>
                   ))}
                 </ul>
-                <button type="button" disabled={sessions.every((session) => session.current)} onClick={() => setConfirm({ title: "End all other sessions?", description: "This only removes sample sessions from this page. It will not log out any real device.", onConfirm: () => { setSessions((current) => current.filter((session) => session.current)); setConfirm(null); notify("Demo sessions cleared.", "info"); } })} className="mt-4 rounded-lg bg-red-600 px-4 py-2.5 text-sm font-medium text-white hover:bg-red-700 disabled:cursor-not-allowed disabled:opacity-50">Log out other sessions (demo)</button>
               </Card>
-              <Card title="Recent login activity" description="Illustrative login history.">
-                <DemoNotice>Login records shown here are sample data.</DemoNotice>
-                <div className="overflow-x-auto"><table className="w-full min-w-[520px] text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="pb-3 font-medium">Device</th><th className="pb-3 font-medium">Date</th><th className="pb-3 font-medium">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{DEMO_LOGINS.map((login) => <tr key={login.id}><td className="py-3 font-medium text-slate-900">{login.device}</td><td className="py-3 text-slate-500">{login.date}</td><td className="py-3"><Badge tone={login.status === "Success" ? "success" : "danger"}>{login.status}</Badge></td></tr>)}</tbody></table></div>
+              <Card title="Recent login activity" description="Sample login history." action={<Badge dot>Demo</Badge>}>
+                <div className={tableWrap}>
+                  <table className="w-full min-w-[520px] text-left text-sm">
+                    <thead className={tableHead}><tr><th className="px-4 py-3">Device</th><th className="px-4 py-3">Date</th><th className="px-4 py-3">Status</th></tr></thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {DEMO_LOGINS.map((login) => (
+                        <tr key={login.id} className="hover:bg-slate-50">
+                          <td className="px-4 py-3 font-medium text-slate-900">{login.device}</td>
+                          <td className="px-4 py-3 text-slate-500">{login.date}</td>
+                          <td className="px-4 py-3"><Badge tone={login.status === "Success" ? "success" : "danger"} dot>{login.status}</Badge></td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </Card>
             </>
           )}
 
           {activeTab === "logs" && (
-            <Card title="Activity logs" description="Admin activity from the backend.">
+            <Card title="Activity logs" description="Admin activity from the backend." action={<Badge tone="success" dot>Connected</Badge>}>
               <div className="grid gap-3 sm:grid-cols-[1fr_200px]">
                 <input className={inputClass + " !mt-0"} value={logSearch} onChange={(e) => { setLogSearch(e.target.value); setLogPage(1); }} placeholder="Search admin, action, or resource" aria-label="Search activity logs" disabled={logsLoading} />
                 <select className={inputClass + " !mt-0"} value={logStatus} onChange={(e) => { setLogStatus(e.target.value); setLogPage(1); }} aria-label="Filter by status" disabled={logsLoading}><option value="All">All statuses</option><option value="Success">Success</option><option value="Failed">Failed</option><option value="Warning">Warning</option></select>
               </div>
               {logsLoading ? (
                 <div className="flex items-center justify-center py-8">
-                  <FaSpinner className="animate-spin text-2xl text-teal-700" />
+                  <FaSpinner className="animate-spin text-2xl text-[#00483a]" />
                   <span className="ml-2 text-sm text-slate-500">Loading activity logs...</span>
                 </div>
               ) : logsError ? (
-                <p className="py-4 text-center text-sm text-red-600">{logsError}</p>
+                <p className="py-4 text-center text-sm text-red-600">Failed to load activity logs.</p>
               ) : currentLogs.length === 0 ? (
                 <p className="py-12 text-center text-sm text-slate-500">No activity found.</p>
               ) : (
                 <>
-                  <div className="mt-5 overflow-x-auto"><table className="w-full min-w-[760px] text-left text-sm"><thead className="text-xs uppercase text-slate-400"><tr><th className="pb-3 font-medium">Admin</th><th className="pb-3 font-medium">Action</th><th className="pb-3 font-medium">Resource</th><th className="pb-3 font-medium">Date & time</th><th className="pb-3 font-medium">Status</th></tr></thead><tbody className="divide-y divide-slate-100">{currentLogs.map((log) => <tr key={log._id}><td className="py-3 font-medium text-slate-900">{log.adminName}</td><td className="py-3 text-slate-700">{log.action}</td><td className="py-3 text-slate-500">{log.resource}</td><td className="whitespace-nowrap py-3 text-slate-500">{new Date(log.createdAt).toLocaleString()}</td><td className="py-3"><Badge tone={log.status === "Success" ? "success" : log.status === "Failed" ? "danger" : "warning"}>{log.status}</Badge></td></tr>)}</tbody></table></div>
-                  <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-slate-100 pt-4 text-sm"><p className="text-slate-500">{currentTotal} entries</p><div className="flex items-center gap-3"><button type="button" className={buttonSecondary} disabled={logPage <= 1 || logsLoading} onClick={() => setLogPage((page) => Math.max(1, page - 1))}>Previous</button><span className="text-slate-500">Page {logPage} of {currentTotalPages}</span><button type="button" className={buttonSecondary} disabled={logPage >= currentTotalPages || logsLoading} onClick={() => setLogPage((page) => Math.min(currentTotalPages, page + 1))}>Next</button></div></div>
+                  <div className={`mt-5 ${tableWrap}`}>
+                    <table className="w-full min-w-[760px] text-left text-sm">
+                      <thead className={tableHead}>
+                        <tr><th className="px-4 py-3">Admin</th><th className="px-4 py-3">Action</th><th className="px-4 py-3">Resource</th><th className="px-4 py-3">Date & time</th><th className="px-4 py-3">Status</th></tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {currentLogs.map((log) => (
+                          <tr key={log._id} className="hover:bg-slate-50">
+                            <td className="px-4 py-3 font-medium text-slate-900">{log.adminName}</td>
+                            <td className="px-4 py-3 text-slate-700">{log.action}</td>
+                            <td className="px-4 py-3 text-slate-500">{log.resource}</td>
+                            <td className="whitespace-nowrap px-4 py-3 text-slate-500">{new Date(log.createdAt).toLocaleString()}</td>
+                            <td className="px-4 py-3"><Badge tone={log.status === "Success" ? "success" : log.status === "Failed" ? "danger" : "warning"} dot>{log.status}</Badge></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-3 text-sm">
+                    <p className="text-slate-500">{currentTotal} entries</p>
+                    <div className="flex items-center gap-3">
+                      <button type="button" className={buttonSecondary} disabled={logPage <= 1 || logsLoading} onClick={() => setLogPage((page) => Math.max(1, page - 1))}>Previous</button>
+                      <span className="text-slate-500">Page {logPage} of {currentTotalPages}</span>
+                      <button type="button" className={buttonSecondary} disabled={logPage >= currentTotalPages || logsLoading} onClick={() => setLogPage((page) => Math.min(currentTotalPages, page + 1))}>Next</button>
+                    </div>
+                  </div>
                 </>
               )}
             </Card>
           )}
 
           {activeTab === "system" && (
-            <Card title="System information" description="Static example values to demonstrate the system information layout.">
-              <DemoNotice>These values are placeholders. This page does not check the actual server, database, deployment, or backup status.</DemoNotice>
+            <Card title="System information" description="Placeholder values. This page does not check the real server, database, deployment, or backup status." action={<Badge dot>Demo</Badge>}>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {[
                   { label: "Backend / API", value: "Not checked", tone: "neutral" },
@@ -781,16 +842,23 @@ export default function AdminSettings() {
                   { label: "Last backup", value: "Not available", tone: "neutral" },
                   { label: "System health", value: "Not monitored", tone: "neutral" },
                 ].map((item) => (
-                  <div key={item.label} className="rounded-xl border border-slate-200 p-4"><p className="text-sm text-slate-500">{item.label}</p><div className="mt-3"><Badge tone={item.tone}>{item.value}</Badge></div></div>
+                  <div key={item.label} className={statBox}><p className="text-sm text-slate-500">{item.label}</p><div className="mt-3"><Badge tone={item.tone} dot>{item.value}</Badge></div></div>
                 ))}
               </div>
             </Card>
           )}
-        </main>
+        </div>
       </div>
 
       {confirm && <ConfirmModal title={confirm.title} description={confirm.description} onClose={() => setConfirm(null)} onConfirm={confirm.onConfirm} />}
-      {toast && <div role="status" aria-live="polite" className={`fixed bottom-5 right-5 z-[120] max-w-sm rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.type === "error" ? "bg-red-600" : toast.type === "info" ? "bg-slate-800" : "bg-teal-800"}`}>{toast.message}</div>}
+      {toast && (
+        <div role="status" aria-live="polite" className={`fixed bottom-5 right-5 z-[120] flex max-w-sm items-center gap-3 rounded-xl px-4 py-3 text-sm font-medium text-white shadow-lg ${toast.type === "error" ? "bg-red-600" : "bg-slate-900"}`}>
+          <span aria-hidden="true" className={toast.type === "error" ? "" : toast.type === "info" ? "text-sky-300" : "text-emerald-400"}>
+            {toast.type === "error" ? "!" : toast.type === "info" ? "i" : "✓"}
+          </span>
+          {toast.message}
+        </div>
+      )}
     </div>
   );
 }

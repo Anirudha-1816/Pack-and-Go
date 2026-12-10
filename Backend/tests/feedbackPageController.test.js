@@ -15,6 +15,7 @@ import {
   getFeedbackForModeration,
   getFeedbackPage,
   getFeedbackTargets,
+  getFeedbackTrips,
   moderateFeedback,
 } from "../src/controllers/components/feedbackPageController.js";
 
@@ -143,6 +144,92 @@ test("public feedback lists only approved entries and reports pagination", async
       assert.equal(res.body.data[0].targetId.name, target.title);
       assert.equal(res.body.data[0].user.name, user.fullName);
       assert.equal(res.body.totalPages, 1);
+    }
+  );
+});
+
+test("landing feedback groups approved reviews and maps trip fields to slider data", async () => {
+  const landingTarget = {
+    ...target,
+    destination: "Gokarna",
+    city: "Karnataka",
+    description: "A relaxed coastal escape",
+  };
+  const reviews = [
+    {
+      _id: new mongoose.Types.ObjectId(),
+      user: { fullName: "Recent Traveler", profileImage: "/recent.jpg" },
+      targetId: landingTarget._id,
+      rating: 5,
+      comment: "The beach stay was excellent.",
+      createdAt: new Date("2026-02-02"),
+    },
+    {
+      _id: new mongoose.Types.ObjectId(),
+      user: { fullName: "Earlier Traveler" },
+      targetId: landingTarget._id,
+      rating: 4,
+      comment: "A lovely trip.",
+      createdAt: new Date("2026-02-01"),
+    },
+  ];
+  let feedbackFilter;
+  let targetFilter;
+
+  await withStubs(
+    [
+      [Feedback, "find", (filter) => {
+        feedbackFilter = filter;
+        return {
+          populate() { return this; },
+          sort() { return this; },
+          lean: async () => reviews,
+        };
+      }],
+      [Trip, "find", (filter) => {
+        targetFilter = filter;
+        return {
+          select() { return this; },
+          lean: async () => [landingTarget],
+        };
+      }],
+    ],
+    async () => {
+      const res = response();
+      await getFeedbackTrips({}, res, (error) => { throw error; });
+
+      assert.deepEqual(feedbackFilter, {
+        feedbackType: "NORMAL",
+        moderationStatus: "APPROVED",
+      });
+      assert.deepEqual(targetFilter.status, { $ne: "rejected" });
+      assert.deepEqual(targetFilter.isActive, { $ne: false });
+      assert.deepEqual(targetFilter.isDeleted, { $ne: true });
+      assert.deepEqual(res.body.data[0], {
+        id: String(landingTarget._id),
+        destination: "Gokarna",
+        location: "Karnataka",
+        subtitle: "A relaxed coastal escape",
+        bannerImage: landingTarget.banner.url,
+        averageRating: 4.5,
+        totalReviews: 2,
+        reviews: [
+          {
+            id: String(reviews[0]._id),
+            name: "Recent Traveler",
+            avatar: "/recent.jpg",
+            rating: 5,
+            text: "The beach stay was excellent.",
+          },
+          {
+            id: String(reviews[1]._id),
+            name: "Earlier Traveler",
+            avatar: "",
+            rating: 4,
+            text: "A lovely trip.",
+          },
+        ],
+      });
     }
   );
 });

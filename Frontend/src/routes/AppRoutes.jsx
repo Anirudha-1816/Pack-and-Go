@@ -12,7 +12,6 @@ import HeroSlider from "../sections/Hero/HeroSlider";
 import AboutHero from "../Components/AboutUs/AboutHero";
 import NotFound from "../Utils/notFound/NotFound";
 import FeedbackSection from "../sections/FeedBacks/FeedbackSection";
-import FeedbackStage from "../sections/FeedBacks/FeedbackComponents/FeedbackStage";
 
 
 const AuthPage = lazy(() => import("../Pages/Auth/AuthPage"));
@@ -76,7 +75,6 @@ export default function AppRoutes() {
         <Route path="know-us" element={<AboutUs />} />
         <Route path="/events" element={<EventsPage />} />
         <Route path="/feedback" element={<FeedbackPage />} />
-        <Route path="/feedback/check" element={<FeedbackStage />} />
          
 
         {/* Protected Routes: Logged-in users and admins */}

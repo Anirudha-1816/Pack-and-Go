@@ -6,7 +6,7 @@ import useAuthStore from "../../store/authStore";
 import adminNavigation from "./adminNavigation";
 import styles from "./AdminLayout.module.css";
 
-export default function AdminSidebar({ id, onNavigate }) {
+export default function AdminSidebar({ id, onModerateFeedback }) {
   const navigate = useNavigate();
   const logoutUser = useAuthStore((state) => state.logout);
   const user = useAuthStore((state) => state.user);
@@ -49,7 +49,6 @@ export default function AdminSidebar({ id, onNavigate }) {
         <NavLink
           to="/admin"
           className={styles.brand}
-          onClick={onNavigate}
           aria-label="Pack and Go admin dashboard"
         >
           <span className={styles.brandText}>Pack<span>&</span>Go</span>
@@ -57,26 +56,38 @@ export default function AdminSidebar({ id, onNavigate }) {
         </NavLink>
 
         <nav className={styles.navigation} aria-label="Admin navigation">
-          {adminNavigation.map(({ to, label, Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              title={label}
-              onClick={onNavigate}
-              className={({ isActive }) =>
-                `${styles.navLink}${isActive ? ` ${styles.navLinkActive}` : ""}`
-              }
-            >
-              <Icon className={styles.navIcon} aria-hidden="true" />
-              <span className={styles.navLabel}>{label}</span>
-              {to === "/admin/operator-trips" && pendingTripsCount > 0 && (
-                <span className={styles.badge} aria-label={`${pendingTripsCount} pending trips`}>
-                  {pendingTripsCount}
-                </span>
-              )}
-            </NavLink>
-          ))}
+          {adminNavigation.map(({ to, label, Icon, end, action }) =>
+            action === "moderate-feedback" ? (
+              <button
+                key={action}
+                type="button"
+                title={label}
+                onClick={onModerateFeedback}
+                className={styles.navLink}
+              >
+                <Icon className={styles.navIcon} aria-hidden="true" />
+                <span className={styles.navLabel}>{label}</span>
+              </button>
+            ) : (
+              <NavLink
+                key={to}
+                to={to}
+                end={end}
+                title={label}
+                className={({ isActive }) =>
+                  `${styles.navLink}${isActive ? ` ${styles.navLinkActive}` : ""}`
+                }
+              >
+                <Icon className={styles.navIcon} aria-hidden="true" />
+                <span className={styles.navLabel}>{label}</span>
+                {to === "/admin/operator-trips" && pendingTripsCount > 0 && (
+                  <span className={styles.badge} aria-label={`${pendingTripsCount} pending trips`}>
+                    {pendingTripsCount}
+                  </span>
+                )}
+              </NavLink>
+            )
+          )}
         </nav>
 
         <div className={styles.sidebarFooter}>

@@ -14,7 +14,8 @@ const EVENT_CATEGORIES = new Set([
   "networking-meetups",
 ]);
 
-const TARGET_FIELDS = "category title destination from to banner thumbnail date tripIdentifier";
+const TARGET_FIELDS =
+  "category title destination city description from to banner thumbnail date tripIdentifier";
 
 function apiError(message, status = statusCode.BAD_REQUEST) {
   const error = new Error(message);
@@ -101,11 +102,13 @@ function parsePage(value, fallback, maximum = Number.MAX_SAFE_INTEGER) {
   return Math.min(parsed, maximum);
 }
 
-async function getTargetMap(targetIds) {
+async function getTargetMap(targetIds, publicOnly = false) {
   const ids = [...new Set(targetIds.map(String))];
   if (ids.length === 0) return new Map();
 
-  const trips = await Trip.find({ _id: { $in: ids } }).select(TARGET_FIELDS).lean();
+  const filter = { _id: { $in: ids } };
+  if (publicOnly) Object.assign(filter, publicTripFilter);
+  const trips = await Trip.find(filter).select(TARGET_FIELDS).lean();
   return new Map(trips.map((trip) => [String(trip._id), trip]));
 }
 
@@ -205,6 +208,68 @@ export async function getFeedbackPage(req, res, next) {
       page,
       totalPages: Math.max(1, Math.ceil(total / limit)),
     });
+  } catch (error) {
+    return next(error);
+  }
+}
+
+export async function getFeedbackTrips(req, res, next) {
+  try {
+    const feedback = await Feedback.find({
+      feedbackType: "NORMAL",
+      moderationStatus: "APPROVED",
+    })
+      .populate("user", "fullName profileImage")
+      .sort({ createdAt: -1 })
+      .lean();
+
+    const targetMap = await getTargetMap(
+      feedback.map((item) => item.targetId),
+      true
+    );
+    const groups = new Map();
+
+    for (const item of feedback) {
+      const targetId = String(item.targetId);
+      const target = targetMap.get(targetId);
+      if (!target) continue;
+
+      if (!groups.has(targetId)) {
+        const route = [target.from, target.to].filter(Boolean).join(" to ");
+        groups.set(targetId, {
+          id: targetId,
+          destination: target.destination || target.title || target.to || "Trip",
+          location: target.city || route,
+          subtitle: target.description || route || "Trip experience",
+          bannerImage: target.banner?.url || target.thumbnail?.url || "",
+          averageRatingTotal: 0,
+          averageRating: 0,
+          totalReviews: 0,
+          reviews: [],
+        });
+      }
+
+      const group = groups.get(targetId);
+      group.averageRatingTotal += Number(item.rating) || 0;
+      group.totalReviews += 1;
+      group.reviews.push({
+        id: String(item._id),
+        name: item.user?.fullName || item.user?.name || "Traveler",
+        avatar: item.user?.profileImage || item.user?.image || "",
+        rating: item.rating,
+        text: item.comment || "",
+      });
+    }
+
+    const data = [...groups.values()].map((group) => {
+      const { averageRatingTotal, ...trip } = group;
+      return {
+        ...trip,
+        averageRating: Math.round((averageRatingTotal / group.totalReviews) * 10) / 10,
+      };
+    });
+
+    return res.status(statusCode.OK).json({ success: true, data });
   } catch (error) {
     return next(error);
   }

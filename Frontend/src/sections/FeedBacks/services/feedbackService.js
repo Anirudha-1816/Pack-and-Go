@@ -1,25 +1,14 @@
-// import axios from "axios";
-import { sampleFeedbacks } from "./sampleFeedbacks";
+import axios from "axios";
 
-// ============================================================
-//  API CONNECTION POINT
-// ============================================================
-// Right now this returns sample data after a short fake delay.
-//
-// When your backend is ready:
-//   1. Uncomment the axios import above and the "REAL API" lines below.
-//   2. Delete the "TEMP" lines.
-//
-// The API must return an array shaped like sampleFeedbacks.js
-// (one item per trip, latest reviews first).
-// ============================================================
+const api = axios.create({
+  baseURL: import.meta.env.VITE_API_URL,
+  withCredentials: true,
+});
 
 export async function getFeedbackTrips() {
-  // ---- REAL API (uncomment later) ----
-  // const response = await axios.get("YOUR_API_URL_HERE");
-  // return response.data;
-
-  // ---- TEMP: sample data ----
-  await new Promise((resolve) => setTimeout(resolve, 800));
-  return sampleFeedbacks;
+  const { data } = await api.get("/feedback/landing");
+  if (!Array.isArray(data?.data)) {
+    throw new Error("Feedback response must contain a data array");
+  }
+  return data.data;
 }

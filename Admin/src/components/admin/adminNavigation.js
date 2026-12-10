@@ -3,6 +3,7 @@ import {
   FaClipboardList,
   FaComments,
   FaCog,
+  FaImages,
   FaLayerGroup,
   FaPlus,
   FaSuitcaseRolling,
@@ -20,6 +21,7 @@ const adminNavigation = [
   { to: "/admin/operator-trips", label: "Operator trips", Icon: FaClipboardList },
   { to: "/admin/content-management", label: "Content management", Icon: FaLayerGroup },
   { to: "/admin/feedback", label: "Feedback", Icon: FaComments },
+  { action: "moderate-feedback", label: "Moderate feedback", Icon: FaImages },
   { to: "/admin/settings", label: "Settings", Icon: FaCog },
   { to: "/admin/add-admin", label: "Add admin", Icon: FaUserPlus },
 ];
