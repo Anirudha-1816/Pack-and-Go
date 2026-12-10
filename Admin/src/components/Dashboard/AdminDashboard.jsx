@@ -36,6 +36,18 @@ const quickActions = [
     title: "Review bookings",
     description: "Check traveler reservations",
   },
+  {
+    to: "/admin/operator-requests ",
+    icon: <FaCalendarCheck />,
+    title: "Operators requests",
+    description: "Review operator requests",
+  },
+  {
+    to: "/admin/operator-trips",
+    icon: <FaCalendarCheck />,
+    title: "Operator trips",
+    description: "Review operator trips",
+  }
 ];
 
 export default function AdminDashboard() {
