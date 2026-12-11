@@ -1,6 +1,23 @@
 import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
-import { ArrowLeft, ArrowRight, Bed, Bus, CalendarDays, Check, Clock, MapPin, Navigation, Route, Utensils, X } from "lucide-react";
+import {
+  ArrowLeft,
+  ArrowRight,
+  Bed,
+  Bus,
+  CalendarDays,
+  Check,
+  Clock,
+  MapPin,
+  Navigation,
+  Route,
+  ShieldCheck,
+  Sparkles,
+  Utensils,
+  UserRound,
+  Users,
+  X,
+} from "lucide-react";
 import CheckoutModal from "./CheckoutModal";
 import useAuthStore from "../../Stores/authStore";
 import apiTrip from "../../apis/apiTrip";
@@ -11,7 +28,7 @@ const DAY = 86400000;
 // Used to show which meals are included and which are not
 const ALL_MEALS = ["Breakfast", "Lunch", "Dinner", "Snacks", "Tea / Coffee"];
 
-// SAMPLE regular terms. Replace these with the real terms your super admin sets.
+// Keep in sync with Backend/src/constants/tripConstants.js.
 const REGULAR_TERMS = [
   "Your seat is confirmed only after the payment is complete.",
   "Carry a valid government ID proof on the trip.",
@@ -20,7 +37,7 @@ const REGULAR_TERMS = [
   "The plan can change because of weather or road conditions.",
 ];
 
-// The wording for each category. A trip with an unknown category uses "curated-trips".
+// Category slugs are stored directly on Trip.category.
 const CATEGORY_INFO = {
   "curated-trips": { label: "Curated trip", noun: "trip", guideLabel: "Your guide" },
   "adventure-outdoors": { label: "Adventure", noun: "adventure", guideLabel: "Instructor" },
@@ -29,32 +46,95 @@ const CATEGORY_INFO = {
   "networking-meetups": { label: "Networking meetup", noun: "meetup", guideLabel: "Host" },
 };
 
-// Extra facts saved inside trip.categoryDetails, as [key, label].
-// Add the real keys your category forms save and they will show up in the facts.
-const DETAIL_FIELDS = [
-  ["eventType", "Event type"],
-  ["activityType", "Activity type"],
-];
+const CATEGORY_DETAIL_LABELS = {
+  eventType: "Event type",
+  customEventType: "Custom event type",
+  activityType: "Activity",
+  customActivityType: "Custom activity",
+  duration: "Activity duration",
+  durationUnit: "Duration unit",
+  difficultyLevel: "Difficulty",
+  minimumAge: "Minimum age",
+  maximumAge: "Maximum age",
+  ageGroup: "Age group",
+  fitnessRequirement: "Fitness level",
+  equipmentProvided: "Equipment provided",
+  whatToBring: "What to bring",
+  safetyInstructions: "Safety instructions",
+  guideIncluded: "Guide included",
+  whatsIncluded: "What's included",
+  whatsExcluded: "What's excluded",
+  dressCode: "Dress code",
+  customDressCode: "Custom dress code",
+  atmosphere: "Atmosphere",
+  foodAndDrinks: "Food and drinks",
+  specialInstructions: "Special instructions",
+  startTime: "Start time",
+  endTime: "End time",
+};
 
 // ---------- Helpers ----------
 
 // 6499 -> ₹6,499
-const money = (amount) => `₹${Number(amount || 0).toLocaleString("en-IN")}`;
+const money = (amount) =>
+  amount !== null && amount !== undefined && amount !== "" && Number.isFinite(Number(amount))
+    ? `₹${Number(amount).toLocaleString("en-IN")}`
+    : "Price unavailable";
 
 // (1, "Day") -> "1 Day", (3, "Day") -> "3 Days"
 const plural = (count, word) => `${count} ${word}${count === 1 ? "" : "s"}`;
 
 // "06:30" -> "6:30 AM"
 const formatTime = (time) => {
-  if (!time) return "";
-  const [hour, minute] = time.split(":");
+  if (typeof time !== "string" || !/^([01]\d|2[0-3]):[0-5]\d$/.test(time)) return time || "";
+  const [hourText, minute] = time.split(":");
+  const hour = Number(hourText);
   return `${hour % 12 || 12}:${minute} ${hour >= 12 ? "PM" : "AM"}`;
 };
 
 // Stay and travel can also be "Not included" or "Not needed"
 const isIncluded = (tier) => Boolean(tier) && tier !== "Not included" && tier !== "Not needed";
 
-const detailValue = (value) => (Array.isArray(value) ? value.join(", ") : String(value));
+const humanizeKey = (key) =>
+  String(key)
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/^./, (letter) => letter.toUpperCase());
+
+const detailValue = (value, key) => {
+  if (value === null || value === undefined || value === "") return "";
+  if (key === "startTime" || key === "endTime") return formatTime(String(value));
+  if (typeof value === "boolean") return value ? "Yes" : "No";
+  if (Array.isArray(value)) {
+    return value.map((item) => detailValue(item)).filter(Boolean).join(", ");
+  }
+  if (typeof value === "object") {
+    return Object.entries(value)
+      .map(([childKey, childValue]) => {
+        const text = detailValue(childValue, childKey);
+        return text ? `${CATEGORY_DETAIL_LABELS[childKey] || humanizeKey(childKey)}: ${text}` : "";
+      })
+      .filter(Boolean)
+      .join("\n");
+  }
+  if ((key === "minimumAge" || key === "maximumAge") && Number.isFinite(Number(value))) {
+    return `${value} years`;
+  }
+  return String(value);
+};
+
+const categoryDetailsList = (details) => {
+  if (!details || typeof details !== "object" || Array.isArray(details)) return [];
+  return Object.entries(details)
+    .filter(([key]) => key !== "durationUnit" || !Object.prototype.hasOwnProperty.call(details, "duration"))
+    .map(([key, value]) => ({
+      key,
+      label: CATEGORY_DETAIL_LABELS[key] || humanizeKey(key),
+      value: key === "duration" && details.durationUnit
+        ? `${detailValue(value, key)} ${String(details.durationUnit).replaceAll("-", " ")}`
+        : detailValue(value, key),
+    }))
+    .filter((item) => item.value);
+};
 
 // ---------- Styles used in many places ----------
 
@@ -83,7 +163,7 @@ function Page({ children }) {
   return (
     <div
       style={THEME}
-      className="mx-auto w-[min(1120px,92%)] pb-16 pt-6 font-['Plus_Jakarta_Sans',system-ui,sans-serif] text-(--ink)"
+      className="mx-auto w-[min(1200px,92%)] pb-16 pt-6 font-['Plus_Jakarta_Sans',system-ui,sans-serif] text-(--ink) sm:pt-8"
     >
       {children}
     </div>
@@ -106,9 +186,9 @@ function BackButton({ onClick }) {
 // A card with a title. `note` is small text on the right of the title.
 function Section({ id, title, note, children }) {
   return (
-    <section id={id} className={`${card} scroll-mt-28`}>
-      <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className={`${headingFont} text-lg font-bold`}>{title}</h2>
+    <section id={id} className={`${card} scroll-mt-28 rounded-[24px] p-5 sm:p-7`}>
+      <div className="mb-5 flex flex-wrap items-baseline justify-between gap-2 border-b border-(--line) pb-4">
+        <h2 className={`${headingFont} text-xl font-bold tracking-tight sm:text-2xl`}>{title}</h2>
         {note && <span className="text-sm text-(--muted)">{note}</span>}
       </div>
       {children}
@@ -119,9 +199,9 @@ function Section({ id, title, note, children }) {
 // One small fact (label on top, value below)
 function Fact({ label, value }) {
   return (
-    <div className="rounded-xl border border-(--line) bg-white px-4 py-3">
-      <p className="mb-0.5 text-xs text-(--muted)">{label}</p>
-      <p className="break-words text-sm font-semibold">{value}</p>
+    <div className="min-w-0 rounded-2xl border border-(--line) bg-white px-4 py-4 shadow-[0_6px_18px_rgba(12,36,51,0.035)]">
+      <p className="mb-1.5 text-[11px] font-bold uppercase tracking-[.12em] text-(--muted)">{label}</p>
+      <p className="break-words text-sm font-bold leading-relaxed text-(--ink)">{value}</p>
     </div>
   );
 }
@@ -148,13 +228,16 @@ function TimeCard({ label, time, place }) {
         <Clock size={14} />
         {label}
       </p>
-      <p className={`${headingFont} mt-1 text-2xl font-bold`}>{formatTime(time)}</p>
+      <p className={`${headingFont} mt-1 text-2xl font-bold`}>
+        {time ? formatTime(time) : "To be confirmed"}
+      </p>
       {place && (
         <p className="mt-0.5 flex items-center gap-1.5 text-sm">
           <MapPin size={14} />
           {place}
         </p>
       )}
+      {!place && <p className="mt-0.5 text-sm text-(--muted)">Location to be confirmed</p>}
     </div>
   );
 }
@@ -235,13 +318,17 @@ function ItineraryModal({ stops, totalDays, onClose }) {
                 <div className="flex items-center gap-2 text-xs text-white/65">
                   <MapPin size={14} /> Destinations
                 </div>
-                <p className={`${headingFont} mt-1 text-2xl font-bold`}>{stops.length}</p>
+                <p className={`${headingFont} mt-1 text-2xl font-bold text-white`}>
+                  {stops.length}
+                </p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/10 p-3">
                 <div className="flex items-center gap-2 text-xs text-white/65">
                   <CalendarDays size={14} /> Total duration
                 </div>
-                <p className={`${headingFont} mt-1 text-2xl font-bold`}>{plural(totalDays, "day")}</p>
+                <p className={`${headingFont} mt-1 text-2xl font-bold text-white`}>
+                  {plural(totalDays, "day")}
+                </p>
               </div>
             </div>
           </header>
@@ -337,7 +424,9 @@ export default function TripDetails() {
   const checkoutBookingId = checkoutQuery.get("bookingId");
 
   const [trip, setTrip] = useState(null);
+  const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [loadedTripId, setLoadedTripId] = useState(null);
   const [checkoutReturn] = useState(() =>
     ["success", "cancelled"].includes(checkoutOutcome) && checkoutBookingId
       ? { bookingId: checkoutBookingId, outcome: checkoutOutcome }
@@ -351,16 +440,44 @@ export default function TripDetails() {
   // Get this trip from the API
   useEffect(() => {
     let cancelled = false;
-
-    apiTrip
-      .get(`${API_URL}/${id}`)
+    (id ? apiTrip.get(`${API_URL}/${id}`) : Promise.resolve(null))
       .then((res) => {
-        if (!cancelled) setTrip(res.data.data);
+        if (cancelled) return;
+        if (!id) {
+          setTrip(null);
+          setError("A trip ID is required to view these details.");
+          setLoadedTripId(id);
+          return;
+        }
+        const responseTrip = res.data?.data;
+        if (
+          res.data?.success === false ||
+          !responseTrip ||
+          typeof responseTrip !== "object" ||
+          Array.isArray(responseTrip)
+        ) {
+          setTrip(null);
+          setError(res.data?.message || "Trip details were not available.");
+          setLoadedTripId(id);
+          return;
+        }
+        setTrip(responseTrip);
+        setError("");
+        setLoadedTripId(id);
       })
       .catch((err) => {
         if (cancelled) return;
         console.error("Trip failed to load:", err.response?.status, err.response?.data || err.message);
-        setError(err.response?.data?.message || "We couldn't load this trip.");
+        setTrip(null);
+        setError(
+          err.response?.data?.message ||
+            err.response?.data?.extraDetails ||
+            "We couldn't load this trip. Please try again."
+        );
+        setLoadedTripId(id);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
 
     return () => {
@@ -378,6 +495,7 @@ export default function TripDetails() {
   const goBack = () => (location.key === "default" ? navigate("/package") : navigate(-1));
 
   const startBooking = () => {
+    if (!isBookable) return;
     if (!user) {
       navigate("/login", { state: { from: location, openCheckout: true } });
       return;
@@ -387,11 +505,16 @@ export default function TripDetails() {
   };
 
   // ----- Loading and error screens -----
-  if (error) {
+  if (loading || loadedTripId !== id) {
     return (
       <Page>
-        <BackButton onClick={goBack} />
-        <p className={`${card} py-14 text-center text-(--muted)`}>{error}</p>
+        <p className="sr-only" role="status">Loading trip details…</p>
+        <div aria-hidden="true" className="h-10 w-28 animate-pulse rounded-full bg-(--line)" />
+        <div aria-hidden="true" className="mt-4 h-[320px] animate-pulse rounded-[28px] bg-(--line)" />
+        <div aria-hidden="true" className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="h-72 animate-pulse rounded-[24px] bg-(--line)" />
+          <div className="h-72 animate-pulse rounded-[24px] bg-(--line)" />
+        </div>
       </Page>
     );
   }
@@ -399,12 +522,19 @@ export default function TripDetails() {
   if (!trip) {
     return (
       <Page>
-        <p className="sr-only">Loading trip...</p>
-        <div className="h-10 w-28 animate-pulse rounded-full bg-(--line)" />
-        <div className="mt-4 h-[300px] animate-pulse rounded-3xl bg-(--line)" />
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
-          <div className="h-72 animate-pulse rounded-2xl bg-(--line)" />
-          <div className="h-72 animate-pulse rounded-2xl bg-(--line)" />
+        <BackButton onClick={goBack} />
+        <div role="alert" className={`${card} rounded-[24px] border-red-100 py-14 text-center`}>
+          <p className="text-lg font-bold text-(--ink)">Trip unavailable</p>
+          <p className="mx-auto mt-2 max-w-lg text-sm leading-relaxed text-(--muted)">
+            {error || "We couldn't find the trip details you requested."}
+          </p>
+          <button
+            type="button"
+            onClick={() => window.location.reload()}
+            className={`mt-5 inline-flex h-11 items-center justify-center rounded-xl bg-(--navy) px-5 text-sm font-bold text-white transition hover:bg-(--teal) ${focusRing}`}
+          >
+            Try again
+          </button>
         </div>
       </Page>
     );
@@ -413,32 +543,86 @@ export default function TripDetails() {
   // ----- Values we show -----
   // Old trips can miss some of these fields, so each one has a safe default.
   const category = trip.category || "curated-trips";
-  const info = CATEGORY_INFO[category] || CATEGORY_INFO["curated-trips"];
+  const info = CATEGORY_INFO[category] || {
+    label: humanizeKey(category),
+    noun: "trip",
+    guideLabel: "Your host",
+  };
   const isCurated = category === "curated-trips";
 
-  const nights = trip.duration - 1;
-  const durationText = plural(trip.duration, "Day") + (nights > 0 ? ` / ${plural(nights, "Night")}` : "");
-  const route = trip.from === trip.to ? trip.from : `${trip.from} → ${trip.to}`;
+  const durationDays = Number.isFinite(Number(trip.duration)) && Number(trip.duration) > 0
+    ? Number(trip.duration)
+    : null;
+  const nights = Number.isFinite(Number(trip.nights))
+    ? Number(trip.nights)
+    : durationDays !== null
+      ? Math.max(durationDays - 1, 0)
+      : null;
+  const durationText = durationDays
+    ? `${plural(durationDays, "day")}${nights > 0 ? ` / ${plural(nights, "night")}` : ""}`
+    : "Duration not specified";
+  const route = trip.from && trip.to
+    ? trip.from === trip.to
+      ? trip.from
+      : `${trip.from} → ${trip.to}`
+    : trip.destination || trip.city || "Destination details coming soon";
   const place = [...new Set([trip.destination, trip.city].filter(Boolean))].join(", ");
-  const maxTravelers = trip.maxTravelers ?? 20;
+  const maxTravelers = Number.isFinite(Number(trip.maxTravelers)) && Number(trip.maxTravelers) > 0
+    ? Number(trip.maxTravelers)
+    : null;
 
-  // Ask Cloudinary for a smaller copy of the banner so the page loads fast
-  const bannerUrl = trip.banner?.url?.replace("/upload/", "/upload/w_1600,q_auto,f_auto/");
+  // Ask Cloudinary for a smaller copy of the banner so the page loads fast.
+  const rawBannerUrl = trip.banner?.url || trip.thumbnail?.url || "";
+  const bannerUrl = rawBannerUrl.includes("/upload/")
+    ? rawBannerUrl.replace("/upload/", "/upload/w_1800,q_auto,f_auto/")
+    : rawBannerUrl;
+  const thumbnailUrl = trip.thumbnail?.url || trip.banner?.url || "";
 
   const startDate = new Date(trip.date);
-  const longDate = startDate.toLocaleDateString("en-IN", {
-    weekday: "long",
-    day: "numeric",
-    month: "long",
-    year: "numeric",
-  });
-  const shortDate = startDate.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" });
-  const hasEnded = new Date(startDate.getTime() + trip.duration * DAY) < new Date();
+  const hasValidDate = !Number.isNaN(startDate.getTime());
+  const longDate = hasValidDate
+    ? startDate.toLocaleDateString("en-IN", {
+        weekday: "long",
+        day: "numeric",
+        month: "long",
+        year: "numeric",
+      })
+    : "";
+  const shortDate = hasValidDate
+    ? startDate.toLocaleDateString("en-IN", { day: "2-digit", month: "short", year: "numeric" })
+    : "Date to be announced";
+  const hasEnded = hasValidDate && durationDays !== null
+    ? new Date(startDate.getTime() + durationDays * DAY) < new Date()
+    : false;
+  const tripTitle = trip.title || route;
+  const operator = trip.operator && typeof trip.operator === "object" ? trip.operator : null;
+  const categoryDetails = categoryDetailsList(trip.categoryDetails);
+  const statusLabel = trip.status === "pending"
+    ? "Approval pending"
+    : trip.status === "rejected" || trip.isActive === false || trip.isDeleted === true
+      ? "Unavailable"
+      : hasEnded
+        ? "Trip completed"
+        : "Booking open";
+  const isBookable =
+    hasValidDate &&
+    !hasEnded &&
+    Number.isFinite(Number(trip.pricePerHead)) &&
+    Number(trip.pricePerHead) > 0 &&
+    trip.isActive !== false &&
+    trip.isDeleted !== true &&
+    trip.status !== "pending" &&
+    trip.status !== "rejected";
+  const regularTerms = trip.termsType === "custom" && typeof trip.customTerms === "string" && trip.customTerms.trim()
+    ? [trip.customTerms.trim()]
+    : REGULAR_TERMS;
 
   // Roadmap: add "Day 1-2", "Day 3" ... to each place
   let nextDay = 1;
-  const stops = (trip.roadmap ?? []).map((stop) => {
-    const days = stop.days || 1;
+  const stops = (Array.isArray(trip.roadmap) ? trip.roadmap : [])
+    .filter((stop) => stop && typeof stop.place === "string" && stop.place.trim())
+    .map((stop) => {
+    const days = Number.isFinite(Number(stop.days)) && Number(stop.days) > 0 ? Number(stop.days) : 1;
     const label = days === 1 ? `Day ${nextDay}` : `Day ${nextDay}-${nextDay + days - 1}`;
     // eslint-disable-next-line react-hooks/immutability
     nextDay += days;
@@ -446,27 +630,24 @@ export default function TripDetails() {
   });
   const totalDays = nextDay - 1;
 
-  // Facts at the top. Anything the trip does not have is skipped.
+  // Facts are derived from the typed Trip fields and omit fields missing in older records.
   const facts = [
-    ["Starts on", longDate],
-    ["Duration", durationText],
-    trip.tripType && ["Trip type", trip.tripType],
-    ...DETAIL_FIELDS.filter(([key]) => trip.categoryDetails?.[key]).map(([key, label]) => [
-      label,
-      detailValue(trip.categoryDetails[key]),
-    ]),
-    trip.title && trip.from !== trip.to && ["Route", route],
+    longDate && ["Starts on", longDate],
+    durationDays && ["Duration", durationText],
+    trip.from && trip.to && ["Route", route],
     place && ["Location", place],
+    trip.tripType && ["Trip type", trip.tripType],
     trip.guide && [info.guideLabel, trip.guide],
-    ["Max travelers", maxTravelers],
-    ["Trip ID", trip.tripIdentifier],
+    maxTravelers && ["Group size", `Up to ${maxTravelers} travelers`],
+    trip.tripIdentifier && ["Trip reference", trip.tripIdentifier],
+    ["Status", statusLabel],
   ].filter(Boolean);
 
-  // Stay, travel and meals: only curated trips always have them. Other types show what they have.
-  const hasMeals = (trip.meals?.length ?? 0) > 0;
-  const missingMeals = ALL_MEALS.filter((meal) => !trip.meals?.includes(meal));
-  const showStay = isCurated || Boolean(trip.stays);
-  const showTravel = isCurated || Boolean(trip.travel);
+  const meals = Array.isArray(trip.meals) ? trip.meals.filter((meal) => typeof meal === "string" && meal.trim()) : [];
+  const hasMeals = meals.length > 0;
+  const missingMeals = ALL_MEALS.filter((meal) => !meals.includes(meal));
+  const showStay = Boolean(trip.stays);
+  const showTravel = Boolean(trip.travel);
   const showMeals = isCurated || hasMeals;
 
   // Pickup and drop
@@ -479,32 +660,54 @@ export default function TripDetails() {
     <Page>
       <BackButton onClick={goBack} />
 
-      {/* ================= BANNER ================= */}
-    <div
-  className="relative flex h-[260px] items-end overflow-hidden rounded-3xl bg-(--navy) bg-cover bg-center shadow-[0_22px_48px_rgba(12,36,51,0.22)] sm:h-[340px]"
-  style={bannerUrl ? { backgroundImage: `url(${bannerUrl})` } : undefined}
->
-  <div className="absolute inset-0 bg-[linear-gradient(180deg,rgba(10,32,48,0)_25%,rgba(10,32,48,0.88))]" />
+      <header className="relative isolate flex min-h-[340px] flex-col justify-end overflow-hidden rounded-[28px] bg-(--navy) shadow-[0_24px_60px_rgba(12,36,51,0.2)] sm:min-h-[420px]">
+        {bannerUrl && (
+          <img
+            src={bannerUrl}
+            alt=""
+            fetchPriority="high"
+            className="absolute inset-0 z-0 h-full w-full object-cover"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
+        )}
+        <div className="absolute inset-0 z-0 bg-[linear-gradient(110deg,rgba(8,29,44,.92)_0%,rgba(8,29,44,.52)_58%,rgba(8,29,44,.18)_100%),linear-gradient(0deg,rgba(8,29,44,.7),transparent_68%)]" />
+        <div className="relative z-10 max-w-4xl p-6 pb-8 text-white sm:p-10 sm:pb-11">
+          <div className="mb-5 flex flex-wrap gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-bold backdrop-blur-md">
+              <Sparkles size={14} />
+              {info.label}
+            </span>
+            <span className="rounded-full border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold backdrop-blur-md">
+              {shortDate}
+            </span>
+            {durationDays && (
+              <span className="rounded-full border border-white/25 bg-white/10 px-3.5 py-2 text-xs font-semibold backdrop-blur-md">
+                {durationText}
+              </span>
+            )}
+          </div>
+          <p className="mb-2 flex items-center gap-2 text-sm font-semibold text-white/75">
+            <MapPin size={16} />
+            {route}{place && route !== place ? ` · ${place}` : ""}
+          </p>
+          <h1 className={`${headingFont} max-w-3xl text-[clamp(2rem,5.4vw,4rem)] font-extrabold leading-[1.04] tracking-tight text-white`}>
+            {tripTitle}
+          </h1>
+          {trip.description && (
+            <p className="mt-4 line-clamp-2 max-w-2xl text-white leading-relaxed sm:text-base">
+              {trip.description}
+            </p>
+          )}
+          <div className="mt-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/20 px-3.5 py-2 text-xs font-bold text-white backdrop-blur-sm">
+            <span className={`h-2 w-2 rounded-full ${isBookable ? "bg-emerald-300" : "bg-amber-300"}`} />
+            {statusLabel}
+          </div>
+        </div>
+      </header>
 
-  <div className="relative z-10 p-6 text-white sm:p-8">
-    <div className="mb-3 flex flex-wrap gap-2">
-      {[info.label, shortDate, durationText].map((chip) => (
-        <span
-          key={chip}
-          className="rounded-full border border-white/40 bg-white/15 px-3 py-1 text-xs font-medium text-white backdrop-blur-sm"
-        >
-          {chip}
-        </span>
-      ))}
-    </div>
-
-    <h1 className="!text-white text-[clamp(1.9rem,4.5vw,3rem)] font-extrabold leading-none">
-      {trip.title || route}
-    </h1>
-  </div>
-</div>
-
-      <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px] lg:items-start">
+      <div className="mt-6 grid gap-6 lg:grid-cols-[minmax(0,1fr)_350px] lg:items-start">
         {/* ================= MAIN ================= */}
         <main className="flex min-w-0 flex-col gap-6">
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
@@ -519,6 +722,53 @@ export default function TripDetails() {
             </Section>
           )}
 
+          {(operator || trip.guide) && (
+            <Section title="Your host">
+              <div className="flex flex-col gap-4 rounded-2xl border border-(--line) bg-[linear-gradient(120deg,#f3faf8,#fff)] p-4 sm:flex-row sm:items-center sm:p-5">
+                <div className="grid h-14 w-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-(--soft) text-(--teal)">
+                  {operator?.profileImage ? (
+                    <img src={operator.profileImage} alt="" className="h-full w-full object-cover" />
+                  ) : (
+                    <UserRound size={25} />
+                  )}
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="text-[11px] font-bold uppercase tracking-[.13em] text-(--teal)">
+                    {operator ? "Hosted by" : info.guideLabel}
+                  </p>
+                  <h3 className={`${headingFont} mt-1 text-lg font-bold`}>{operator?.name || trip.guide}</h3>
+                  {operator?.location && (
+                    <p className="mt-1 flex items-center gap-1.5 text-sm text-(--muted)">
+                      <MapPin size={14} /> Based in {operator.location}
+                    </p>
+                  )}
+                </div>
+                {Number(operator?.experience) > 0 && (
+                  <div className="flex items-center gap-2 rounded-xl border border-(--line) bg-white px-3 py-2 text-sm font-semibold text-(--ink)">
+                    <Sparkles size={17} className="text-(--teal)" />
+                    {plural(Number(operator.experience), "year")} experience
+                  </div>
+                )}
+              </div>
+            </Section>
+          )}
+
+          {categoryDetails.length > 0 && (
+            <Section title={`${info.label} details`}>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {categoryDetails.map(({ key, label, value }) => (
+                  <div key={key} className="min-w-0 rounded-2xl border border-(--line) bg-[#f8fbfa] p-4">
+                    <p className="mb-1.5 flex items-center gap-2 text-[11px] font-bold uppercase tracking-[.1em] text-(--muted)">
+                      <span className="h-1.5 w-1.5 rounded-full bg-(--teal)" />
+                      {label}
+                    </p>
+                    <p className="whitespace-pre-line break-words text-sm font-semibold leading-relaxed text-(--ink)">{value}</p>
+                  </div>
+                ))}
+              </div>
+            </Section>
+          )}
+
           {stops.length > 0 && (
             <Section title="Itinerary" note={`${plural(stops.length, "place")}, ${plural(totalDays, "day")}`}>
               <div className="overflow-hidden rounded-2xl border border-(--line) bg-(--soft)">
@@ -530,7 +780,7 @@ export default function TripDetails() {
                     <p className={`${headingFont} text-base font-bold text-(--ink) sm:text-lg`}>
                       Explore your route
                     </p>
-                    <p className="mt-1 text-m text-(--muted)">
+                    <p className="mt-1 text-sm text-(--muted)">
                       {stops.length} {stops.length === 1 ? "destination" : "destinations"} across {plural(totalDays, "day")}
                     </p>
                   </div>
@@ -596,7 +846,7 @@ export default function TripDetails() {
                     {hasMeals ? (
                       <>
                         <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {trip.meals.map((meal) => (
+                          {meals.map((meal) => (
                             <span
                               key={meal}
                               className="rounded-full bg-(--navy) px-2.5 py-0.5 text-xs font-semibold text-white"
@@ -640,43 +890,90 @@ export default function TripDetails() {
             </Section>
           )}
 
-          <Section id="terms" title="Terms and conditions">
-            {trip.termsType === "custom" ? (
-              <p className="whitespace-pre-line text-sm leading-relaxed">{trip.customTerms}</p>
-            ) : (
-              <ol className="list-decimal space-y-2 pl-5 text-sm leading-relaxed">
-                {REGULAR_TERMS.map((term) => (
-                  <li key={term}>{term}</li>
-                ))}
-              </ol>
-            )}
+          <Section id="terms" title="Terms and conditions" note={trip.termsType === "custom" && regularTerms !== REGULAR_TERMS ? "Trip-specific terms" : undefined}>
+            <ol className="list-decimal space-y-3 pl-5 text-sm leading-relaxed text-(--muted)">
+              {regularTerms.map((term) => (
+                <li key={term} className="pl-1">{term}</li>
+              ))}
+            </ol>
           </Section>
         </main>
 
         {/* ================= BOOKING CARD ================= */}
-        <aside className={`${card} order-first lg:sticky lg:top-28 lg:order-last`}>
-          <p className="text-sm text-(--muted)">Starting from</p>
-          <p className="mt-1">
-            <span className={`${headingFont} text-4xl font-extrabold leading-none`}>
-              {money(trip.pricePerHead)}
-            </span>
-            <span className="text-sm text-(--muted)"> per person</span>
-          </p>
+        <aside className="order-first overflow-hidden rounded-[24px] border border-(--line) bg-white shadow-[0_12px_30px_rgba(12,36,51,0.06)] lg:sticky lg:top-28 lg:order-last">
+          <div className="relative h-36 overflow-hidden bg-(--navy)">
+            {thumbnailUrl && (
+              <img
+                src={thumbnailUrl}
+                alt=""
+                loading="lazy"
+                className="h-full w-full object-cover"
+                onError={(event) => {
+                  event.currentTarget.style.display = "none";
+                }}
+              />
+            )}
+            <div className="absolute inset-0 bg-gradient-to-t from-[#0c2433]/75 to-transparent" />
+            <p className="absolute bottom-3 left-4 right-4 truncate text-sm font-bold text-white">
+              {tripTitle}
+            </p>
+          </div>
+          <div className="p-5 sm:p-6">
+            <div className="flex items-start justify-between gap-3">
+              <div>
+                <p className="text-xs font-bold uppercase tracking-[.13em] text-(--muted)">Price per person</p>
+                <p className={`${headingFont} mt-1 text-4xl font-extrabold leading-tight tracking-tight text-(--ink)`}>
+                  {money(trip.pricePerHead)}
+                </p>
+              </div>
+              {maxTravelers !== null && (
+                <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-(--soft) px-3 py-2 text-xs font-bold text-(--teal)">
+                  <Users size={14} />
+                  {maxTravelers} max
+                </span>
+              )}
+            </div>
 
-          <button
-            type="button"
-            disabled={hasEnded}
-            onClick={startBooking}
-            className={`mt-5 mb-6 flex h-12 w-full items-center justify-center rounded-xl bg-(--coral) text-base font-bold text-(--ink) shadow-[0_8px_20px_rgba(255,106,77,0.3)] transition hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50 disabled:shadow-none ${focusRing}`}
-          >
-            {hasEnded ? `This ${info.noun} has ended` : `Book this ${info.noun}`}
-          </button>
+            <div className="my-5 space-y-3 border-y border-(--line) py-4 text-sm">
+              {longDate && (
+                <div className="flex items-center gap-3">
+                  <CalendarDays size={16} className="shrink-0 text-(--teal)" />
+                  <span>{longDate}</span>
+                </div>
+              )}
+              {route && (
+                <div className="flex items-center gap-3">
+                  <Route size={16} className="shrink-0 text-(--teal)" />
+                  <span className="min-w-0 break-words">{route}</span>
+                </div>
+              )}
+              {durationDays && (
+                <div className="flex items-center gap-3">
+                  <Clock size={16} className="shrink-0 text-(--teal)" />
+                  <span>{durationText}</span>
+                </div>
+              )}
+            </div>
 
-          <p className="mt-3 rounded-xl bg-(--gold-soft) px-3 py-2 text-center text-xs text-(--gold-ink)">
-            Must read the terms and conditions before booking.
-          </p>
+            <button
+              type="button"
+              disabled={!isBookable}
+              onClick={startBooking}
+              className={`flex h-12 w-full items-center justify-center gap-2 rounded-xl bg-(--teal) px-4 text-sm font-bold text-white shadow-[0_8px_20px_rgba(10,118,108,.2)] transition hover:-translate-y-0.5 hover:bg-(--navy) disabled:cursor-not-allowed disabled:bg-[#aabbb8] disabled:opacity-80 disabled:shadow-none ${focusRing}`}
+            >
+              {isBookable ? `Book this ${info.noun}` : hasEnded ? `This ${info.noun} has ended` : "Booking unavailable"}
+              {isBookable && <ArrowRight size={16} />}
+            </button>
 
-       
+            <a href="#terms" className={`mt-3 block rounded-xl bg-(--gold-soft) px-3 py-2.5 text-center text-xs font-semibold text-(--gold-ink) transition hover:brightness-[.98] ${focusRing}`}>
+              Review trip terms before booking
+            </a>
+
+            <p className="mt-4 flex items-center justify-center gap-1.5 text-[11px] font-medium text-(--muted)">
+              <ShieldCheck size={14} className="text-(--teal)" />
+              Secure checkout powered by Stripe
+            </p>
+          </div>
         </aside>
       </div>
 
@@ -690,7 +987,7 @@ export default function TripDetails() {
       )}
 
       {/* ================= CHECKOUT ================= */}
-      {showCheckout && (
+      {showCheckout && isBookable && (
         <CheckoutModal
           trip={trip}
           user={user}

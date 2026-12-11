@@ -72,12 +72,12 @@ function Row({ title, hint, children }) {
 
 function Profile({ user, onProfileUpdated }) {
   const [form, setForm] = useState({
-    name: "Tanuu Shree",
+    name: "Your Name",
     company: "Null ",
-    email: "shreetanu@gmail.com",
+    email: "your@gmail.com",
     phone: "+91 98765 43210",
     city: "Jaipur",
-    bio: "We host trips and experiences across Rajasthan.",
+    bio: "We   host trips and experiences across Rajasthan.",
   });
   const [selectedImage, setSelectedImage] = useState(null);
   const [previewUrl, setPreviewUrl] = useState("");

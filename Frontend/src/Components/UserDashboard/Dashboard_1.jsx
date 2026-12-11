@@ -1042,7 +1042,7 @@ function ProfileForm({ initialName, user, onPreviewName, onProfileImageUpdated }
   );
 }
 
-function PasswordForm() {
+function PasswordModal({ open, onClose }) {
   const [passwordError, setPasswordError] = useState("");
   const [isChanging, setIsChanging] = useState(false);
   const {
@@ -1090,62 +1090,90 @@ function PasswordForm() {
     setPasswordError("");
   }
 
+  if (!open) return null;
+
   return (
-    <section className={styles.drawerSection} aria-labelledby="change-password-title">
-      <div className={styles.sectionTitle}>
-        <div><span className={styles.sectionEyebrow}>SECURITY</span><h3 id="change-password-title">Change password</h3></div>
-      </div>
-      <form className={styles.form} onSubmit={handleSubmit(handlePasswordChange)} noValidate>
-        <Field
-          label="Current password"
-          type="password"
-          autoComplete="current-password"
-          placeholder="Enter your current password"
-          error={errors.currentPassword?.message}
-          invalid={Boolean(passwordError)}
-          registration={register("currentPassword", { required: "Please enter your current password." })}
-        />
-        <Field
-          label="New password"
-          type="password"
-          autoComplete="new-password"
-          placeholder="At least 8 characters"
-          error={errors.newPassword?.message}
-          registration={register("newPassword", {
-            required: "Please enter a new password.",
-            minLength: { value: 8, message: "Password must be at least 8 characters." },
-            validate: (value, values) =>
-              value !== values.currentPassword || "New password must be different from the current one.",
-          })}
-        />
-        <Field
-          label="Confirm new password"
-          type="password"
-          autoComplete="new-password"
-          placeholder="Re-enter the new password"
-          error={errors.confirmPassword?.message}
-          registration={register("confirmPassword", {
-            required: "Please confirm your new password.",
-            deps: ["newPassword"],
-            validate: (value, values) => value === values.newPassword || "Passwords do not match.",
-          })}
-        />
-        {passwordError && <p className={styles.errorText} role="alert">{passwordError}</p>}
-        <div className={styles.buttonRow}>
-          <button type="submit" className={styles.primaryButton} disabled={isChanging}>
-            {isChanging ? "Updating..." : "Update password"}
+    <div
+      className={styles.passwordModalLayer}
+      role="presentation"
+      onMouseDown={(event) => {
+        if (event.target === event.currentTarget) onClose();
+      }}
+    >
+      <section className={styles.passwordModal} role="dialog" aria-modal="true" aria-labelledby="change-password-title">
+        <div className={styles.passwordModalHeader}>
+          <div>
+            <span className={styles.passwordEyebrow}>SECURITY</span>
+            <h3 id="change-password-title">Change password</h3>
+          </div>
+          <button type="button" className={styles.passwordCloseButton} onClick={onClose} aria-label="Close password settings" autoFocus>
+            <X size={18} />
           </button>
-          <button type="button" className={styles.secondaryButton} onClick={handleCancel}>Clear</button>
         </div>
-      </form>
-    </section>
+        <div className={styles.passwordModalBody}>
+          <p className={styles.passwordIntro}>
+            Keep your account protected with a strong, unique password.
+          </p>
+          <form className={styles.passwordForm} onSubmit={handleSubmit(handlePasswordChange)} noValidate>
+            <Field
+              label="Current password"
+              type="password"
+              autoComplete="current-password"
+              placeholder="Enter your current password"
+              error={errors.currentPassword?.message}
+              invalid={Boolean(passwordError)}
+              registration={register("currentPassword", { required: "Please enter your current password." })}
+            />
+            <Field
+              label="New password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="At least 8 characters"
+              error={errors.newPassword?.message}
+              registration={register("newPassword", {
+                required: "Please enter a new password.",
+                minLength: { value: 8, message: "Password must be at least 8 characters." },
+                validate: (value, values) =>
+                  value !== values.currentPassword || "New password must be different from the current one.",
+              })}
+            />
+            <Field
+              label="Confirm new password"
+              type="password"
+              autoComplete="new-password"
+              placeholder="Re-enter the new password"
+              error={errors.confirmPassword?.message}
+              registration={register("confirmPassword", {
+                required: "Please confirm your new password.",
+                deps: ["newPassword"],
+                validate: (value, values) => value === values.newPassword || "Passwords do not match.",
+              })}
+            />
+            {passwordError && <p className={styles.errorText} role="alert">{passwordError}</p>}
+            <div className={styles.passwordModalActions}>
+              <button type="button" className={styles.passwordCancelButton} onClick={handleCancel}>Clear</button>
+              <button type="submit" className={styles.passwordSubmitButton} disabled={isChanging}>
+                {isChanging ? "Updating..." : "Update password"}
+              </button>
+            </div>
+          </form>
+        </div>
+      </section>
+    </div>
   );
 }
 
 function SettingsDrawer({ user, displayName, previewName, tripCount, loading, selected, onPreviewName, onProfileImageUpdated, onCancelTrip, onClose }) {
+  const [passwordOpen, setPasswordOpen] = useState(false);
+
   useEffect(() => {
     const handleKeyDown = (event) => {
-      if (event.key === "Escape") onClose();
+      if (event.key !== "Escape") return;
+      if (passwordOpen) {
+        setPasswordOpen(false);
+      } else {
+        onClose();
+      }
     };
     const previousOverflow = document.body.style.overflow;
     document.body.style.overflow = "hidden";
@@ -1155,7 +1183,7 @@ function SettingsDrawer({ user, displayName, previewName, tripCount, loading, se
       document.body.style.overflow = previousOverflow;
       window.removeEventListener("keydown", handleKeyDown);
     };
-  }, [onClose]);
+  }, [onClose, passwordOpen]);
 
   const canCancelTrip = selected?.tripStatus === "upcoming" && selected.status !== "cancelled";
 
@@ -1195,7 +1223,20 @@ function SettingsDrawer({ user, displayName, previewName, tripCount, loading, se
             onPreviewName={onPreviewName}
             onProfileImageUpdated={onProfileImageUpdated}
           />
-          <PasswordForm />
+          <section className={`${styles.drawerSection} ${styles.passwordSection}`} aria-labelledby="password-security-title">
+            <div className={styles.passwordSectionIcon} aria-hidden="true">
+              <Settings size={20} />
+            </div>
+            <div className={styles.passwordSectionCopy}>
+              <span>SECURITY</span>
+              <h3 id="password-security-title">Change password</h3>
+              <p>Update your login password securely.</p>
+            </div>
+            <button type="button" className={styles.passwordSectionButton} onClick={() => setPasswordOpen(true)}>
+              Change
+              <ArrowUpRight size={16} />
+            </button>
+          </section>
 
           <section className={styles.drawerSection} aria-labelledby="trip-actions-title">
             <div className={styles.sectionTitle}>
@@ -1217,6 +1258,7 @@ function SettingsDrawer({ user, displayName, previewName, tripCount, loading, se
           </section>
         </div>
       </aside>
+      <PasswordModal open={passwordOpen} onClose={() => setPasswordOpen(false)} />
     </div>
   );
 }

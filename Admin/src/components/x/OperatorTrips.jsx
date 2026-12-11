@@ -461,7 +461,7 @@ function DetailView({ trip, busy, onClose, onAction }) {
             <p className="text-sm leading-relaxed text-[#2b3a31]">{trip.description}</p>
           </DetailSection>
 
-          <DetailSection title="Quick facts" icon={FaRoute}>
+          <DetailSection title="Quick checks" icon={FaRoute}>
             <div className={factsGrid}>
               <FactRow label="Start date" value={formatDate(trip.date)} />
               <FactRow label="Duration" value={`${trip.duration} days / ${nights} nights`} />
@@ -501,7 +501,9 @@ function DetailView({ trip, busy, onClose, onAction }) {
               label="Service type"
               value={
                 isSelfDrop
-                  ? "Self drop & pickup (travelers come and go on their own)"
+                  ?  
+                  "Self drop & pickup (travelers come and go on their own If you need Pikup & drop service, please check our contacts service we share operator contacts for pickup & drop service)"
+                  
                   : "Pickup & drop service (operator provides transport)"
               }
             />

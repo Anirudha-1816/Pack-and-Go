@@ -93,8 +93,13 @@ h1, h2, h3, h4, h5, h6 {
   font-family: var(--font-heading);
   font-weight: 800;
   line-height: 1.1;
-  color: var(--text);
   margin: 0;
+}
+
+@layer base {
+  h1, h2, h3, h4, h5, h6, p {
+    color: var(--text);
+  }
 }
 
 h1 { font-size: var(--text-5xl); }
@@ -107,7 +112,6 @@ h6 { font-size: var(--text-lg); }
 p {
   font-size: var(--text-base);
   line-height: 1.6;
-  color: var(--text);
   margin: 0;
 }
 

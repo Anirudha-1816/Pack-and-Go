@@ -9,7 +9,7 @@ import {
 } from "../../apis/apiPayments";
 
 const REGULAR_TERMS = [
-  "Your booking is confirmed only after payment is complete.",
+  "Your seat is confirmed only after the payment is complete.",
   "Carry a valid government ID proof on the trip.",
   "Reach the pickup point 15 minutes before the pickup time.",
   "Cancellation and refund follow the Pack&Go cancellation policy.",
@@ -41,16 +41,35 @@ export default function CheckoutModal({ trip, user, onClose, checkoutReturn }) {
   );
   const [message, setMessage] = useState("");
 
+  const tripCapacity = Number(trip.maxTravelers);
+  const travelerLimit = Number.isFinite(tripCapacity) && tripCapacity > 0
+    ? Math.min(10, tripCapacity)
+    : 10;
   const travelers = Number(travelerInput);
   const validTravelers =
-    Number.isInteger(travelers) && travelers >= 1 && travelers <= 10;
+    Number.isInteger(travelers) && travelers >= 1 && travelers <= travelerLimit;
   const estimatedTotal = validTravelers ? Number(trip.pricePerHead) * travelers : 0;
   let displayedTotalPrice = money(estimatedTotal);
   if (order?.amount !== undefined) {
     displayedTotalPrice = moneyFromPaise(order.amount, order.currency);
   }
   const busy = ["creating", "checking", "redirecting"].includes(stage);
-  const tripName = `${trip.from} to ${trip.to}`;
+  const tripName = trip.title || [trip.from, trip.to].filter(Boolean).join(" to ") || trip.destination || "Pack & Go trip";
+  const destinationName = trip.to || trip.destination || trip.title || "your destination";
+  const isSelfTravel = trip.pickupDropType === "self";
+  const tripDate = new Date(trip.date);
+  const dateText = Number.isNaN(tripDate.getTime())
+    ? "Date to be confirmed"
+    : tripDate.toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" });
+  const duration = Number(trip.duration);
+  const nights = Number.isFinite(Number(trip.nights))
+    ? Number(trip.nights)
+    : Number.isFinite(duration)
+      ? Math.max(duration - 1, 0)
+      : null;
+  const durationText = Number.isFinite(duration) && duration > 0
+    ? `${duration} ${duration === 1 ? "day" : "days"} / ${nights} ${nights === 1 ? "night" : "nights"}`
+    : "Duration to be confirmed";
 
   useEffect(() => {
     const previousOverflow = document.body.style.overflow;
@@ -210,7 +229,7 @@ export default function CheckoutModal({ trip, user, onClose, checkoutReturn }) {
             <div className="mx-auto max-w-xl text-center">
               <span className="mx-auto grid h-16 w-16 place-items-center rounded-full bg-emerald-100 text-3xl font-bold text-emerald-700">✓</span>
               <p className="mt-5 text-sm font-bold uppercase tracking-wider text-emerald-700">Payment verified</p>
-              <h3 className="mt-2 text-3xl font-bold">You’re going to {trip.to}</h3>
+              <h3 className="mt-2 text-3xl font-bold">You’re going to {destinationName}</h3>
               <p className="mt-2 text-emerald-900/70">Your trip booking is confirmed by Pack & Go.</p>
               <div className="mt-6 rounded-xl border border-emerald-100 bg-emerald-50/60 p-5 text-left">
                 <p className="font-bold">{tripName}</p>
@@ -256,11 +275,17 @@ export default function CheckoutModal({ trip, user, onClose, checkoutReturn }) {
                     <h3 className="mt-1 text-2xl font-bold sm:text-3xl">{tripName}</h3>
                   </div>
                 </div>
-                <div className="grid grid-cols-2 gap-y-4 p-4 text-sm sm:grid-cols-4">
-                  <div><p className="text-emerald-900/55">Date</p><p className="mt-1 font-semibold">{new Date(trip.date).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric" })}</p></div>
-                  <div><p className="text-emerald-900/55">Duration</p><p className="mt-1 font-semibold">{trip.duration} days / {trip.duration - 1} nights</p></div>
-                  <div><p className="text-emerald-900/55">Pickup</p><p className="mt-1 font-semibold">{trip.pickupTime} · {trip.pickupLocation}</p></div>
-                  <div><p className="text-emerald-900/55">Drop</p><p className="mt-1 font-semibold">{trip.dropTime} · {trip.dropLocation}</p></div>
+                <div className="grid grid-cols-2 gap-x-4 gap-y-4 p-4 text-sm sm:grid-cols-4">
+                  <div><p className="text-emerald-900/55">Date</p><p className="mt-1 font-semibold">{dateText}</p></div>
+                  <div><p className="text-emerald-900/55">Duration</p><p className="mt-1 font-semibold">{durationText}</p></div>
+                  {isSelfTravel ? (
+                    <div className="col-span-2 sm:col-span-2"><p className="text-emerald-900/55">Meetup point</p><p className="mt-1 font-semibold">{trip.meetupPoint || "To be confirmed"}</p></div>
+                  ) : (
+                    <>
+                      <div><p className="text-emerald-900/55">Pickup</p><p className="mt-1 font-semibold">{[trip.pickupTime, trip.pickupLocation].filter(Boolean).join(" · ") || "To be confirmed"}</p></div>
+                      <div><p className="text-emerald-900/55">Drop</p><p className="mt-1 font-semibold">{[trip.dropTime, trip.dropLocation].filter(Boolean).join(" · ") || "To be confirmed"}</p></div>
+                    </>
+                  )}
                 </div>
               </div>
 
@@ -297,7 +322,7 @@ export default function CheckoutModal({ trip, user, onClose, checkoutReturn }) {
                 id="traveler-count"
                 type="number"
                 min="1"
-                max="10"
+                max={travelerLimit}
                 step="1"
                 inputMode="numeric"
                 value={travelerInput}
@@ -305,7 +330,7 @@ export default function CheckoutModal({ trip, user, onClose, checkoutReturn }) {
                 disabled={busy || Boolean(order?.bookingId)}
                 className="mt-2 w-full rounded-lg border border-emerald-200 bg-white px-3 py-3 text-base font-semibold outline-none focus:border-orange-500 focus:ring-2 focus:ring-orange-100 disabled:bg-emerald-50"
               />
-              {!validTravelers && <p className="mt-2 text-sm text-red-700">Enter a whole number from 1 to 10.</p>}
+              {!validTravelers && <p className="mt-2 text-sm text-red-700">Enter a whole number from 1 to {travelerLimit}.</p>}
 
               <div className="mt-5 space-y-3 border-t border-emerald-200 pt-4 text-sm">
                 <div className="flex justify-between gap-3"><span>Price per person</span><strong>{money(trip.pricePerHead)}</strong></div>

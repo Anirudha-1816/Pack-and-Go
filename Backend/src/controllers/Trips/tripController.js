@@ -148,11 +148,17 @@ const isTripPubliclyVisible = (trip) => {
 
 export const getTripById = async (req, res, next) => {
   try {
-    let trip = await Trip.findById(req.params.id);
+    let trip = await Trip.findById(req.params.id).populate(
+      "operator",
+      "name location experience profileImage"
+    );
 
     // Fall back to operator-created custom packages (OperatorTrip collection)
     if (!trip) {
-      const operatorTrip = await OperatorTrip.findById(req.params.id);
+      const operatorTrip = await OperatorTrip.findById(req.params.id).populate(
+        "operator",
+        "name location experience profileImage"
+      );
       if (
         !operatorTrip ||
         operatorTrip.status !== "approved" ||
