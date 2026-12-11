@@ -131,7 +131,7 @@ export const loginAdmin = async (req, res, next) => {
 
     const user = await User.findOne({
       email: email.trim().toLowerCase(),
-    });
+    }).select("+password");
 
     // Same message for "no user", "wrong password" and "not an admin",
     // so nobody can find out which emails exist or who is an admin.
@@ -145,7 +145,12 @@ export const loginAdmin = async (req, res, next) => {
 
     if (!user) return fail();
 
-    const isMatch = await bcrypt.compare(password, user.password);
+    const passwordHash =
+      typeof user.password === "string" ? user.password : "";
+
+    if (!passwordHash.startsWith("$2")) return fail();
+
+    const isMatch = await bcrypt.compare(password, passwordHash);
     if (!isMatch) return fail();
 
 

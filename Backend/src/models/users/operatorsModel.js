@@ -31,6 +31,12 @@ const operatorSchema = new mongoose.Schema(
       default: "",
     },
 
+    profileImagePublicId: {
+      type: String,
+      select: false,
+      default: "",
+    },
+
     experience: {
       type: Number,
       default: 0,

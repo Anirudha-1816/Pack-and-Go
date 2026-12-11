@@ -5,6 +5,9 @@ const apiUsers = axios.create({
   withCredentials: true,
 })
 
+export const uploadProfileImage = (formData) =>
+  apiUsers.put("/profile-image", formData).then((response) => response.data)
+
 // Response interceptor: only treat 401/403 as auth failures
 apiUsers.interceptors.response.use(
   (response) => response,

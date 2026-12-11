@@ -13,6 +13,7 @@ export default function AdminSidebar({ id, onModerateFeedback }) {
   const [pendingTripsCount, setPendingTripsCount] = useState(0);
   const displayName = user?.fullName || user?.name || "Administrator";
   const initial = displayName.trim().charAt(0).toUpperCase() || "A";
+  const profileImage = user?.profileImage || user?.profilePhoto;
 
   useEffect(() => {
     let active = true;
@@ -93,7 +94,7 @@ export default function AdminSidebar({ id, onModerateFeedback }) {
         <div className={styles.sidebarFooter}>
           <div className={styles.sidebarAccount}>
             <span className={styles.sidebarAvatar} aria-hidden="true">
-              {user?.profileImage ? <img src={user.profileImage} alt="" /> : initial}
+              {profileImage ? <img src={profileImage} alt="" /> : initial}
             </span>
             <span className={styles.sidebarUserDetails}>
               <strong>{displayName}</strong>

@@ -409,6 +409,7 @@ function Sidebar({
 export default function OperatorDashboard() {
   const {
     user,
+    setUser,
     isAuthenticated,
     isLoading: authLoading,
     fetchUser,
@@ -695,7 +696,12 @@ export default function OperatorDashboard() {
       <AddEventModal open={addModalOpen} onClose={() => setAddModalOpen(false)} />
 
       {/* NEW: Settings popup, opens from "Settings" in the sidebar */}
-      <SettingsModal open={settingsOpen} onClose={() => setSettingsOpen(false)} />
+      <SettingsModal
+        open={settingsOpen}
+        onClose={() => setSettingsOpen(false)}
+        user={user}
+        onProfileUpdated={setUser}
+      />
 
       {/* Everything to the right of the sidebar */}
       <div className={styles.content}>

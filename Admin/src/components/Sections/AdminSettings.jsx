@@ -14,12 +14,14 @@ import {
 } from "react-icons/fa";
 import {
   getCurrentUser,
+  uploadProfileImage,
   updatePassword,
   getPolicies,
   updatePolicies,
   getActivityLogs,
 } from "../x/adminSettingsApi";
 import { queryKeys } from "../../config/queryKeys";
+import useAuthStore from "../../store/authStore";
 
 const STORAGE_KEY = "packgo-admin-settings-demo-v1";
 const PAGE_SIZE = 8;
@@ -30,7 +32,6 @@ const DEFAULT_SETTINGS = {
     name: "Pack&Go Admin",
     email: "admin@packandgo.com",
     phone: "+91 98765 43210",
-    photo: "",
   },
   notifications: {
     newBookings: true,
@@ -127,8 +128,10 @@ function readInitialSettings() {
     const stored = window.localStorage.getItem(STORAGE_KEY);
     if (!stored) return DEFAULT_SETTINGS;
     const parsed = JSON.parse(stored);
+    const storedProfile = { ...(parsed.profile || {}) };
+    delete storedProfile.photo;
     return {
-      profile: { ...DEFAULT_SETTINGS.profile, ...parsed.profile },
+      profile: { ...DEFAULT_SETTINGS.profile, ...storedProfile },
       notifications: { ...DEFAULT_SETTINGS.notifications, ...parsed.notifications },
       platform: { ...DEFAULT_SETTINGS.platform, ...parsed.platform },
       payments: { ...DEFAULT_SETTINGS.payments, ...parsed.payments },
@@ -214,43 +217,96 @@ function Toggle({ title, description, checked, onChange }) {
   );
 }
 
-function ImagePicker({ value, onChange, fallback, rounded = false, onError }) {
+function ImagePicker({ value, onChange, onUpload, isUploading, fallback, rounded = false, onError }) {
+  const [selectedFile, setSelectedFile] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
   const handleFile = (event) => {
     const file = event.target.files?.[0];
     event.target.value = "";
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
-      onError("Please select a valid image file.");
+    const allowedTypes = ["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"];
+    if (onUpload ? !allowedTypes.includes(file.type) : !file.type.startsWith("image/")) {
+      cancelSelection();
+      onError(
+        onUpload
+          ? "Choose a JPG, PNG, GIF, WebP, or AVIF image."
+          : "Please select a valid image file."
+      );
       return;
     }
-    if (file.size > 2 * 1024 * 1024) {
-      onError("Please select an image smaller than 2 MB.");
+    const maxFileSize = onUpload ? 5 : 2;
+    if (file.size > maxFileSize * 1024 * 1024) {
+      cancelSelection();
+      onError(`Choose an image smaller than ${maxFileSize} MB.`);
       return;
     }
-    const reader = new FileReader();
-    reader.onload = () => onChange(String(reader.result || ""));
-    reader.onerror = () => onError("Could not read the selected image.");
-    reader.readAsDataURL(file);
+    if (!onUpload) {
+      const reader = new FileReader();
+      reader.onload = () => onChange(String(reader.result || ""));
+      reader.onerror = () => onError("Could not read the selected image.");
+      reader.readAsDataURL(file);
+      return;
+    }
+    setSelectedFile(file);
+    setPreviewUrl(URL.createObjectURL(file));
+  };
+
+  const cancelSelection = () => {
+    setSelectedFile(null);
+    setPreviewUrl("");
+  };
+
+  const uploadSelection = async () => {
+    if (!selectedFile) return;
+    const uploaded = await onUpload(selectedFile);
+    if (uploaded) {
+      cancelSelection();
+    }
   };
 
   return (
     <div className="flex flex-wrap items-center gap-4">
       <div className={`flex h-20 w-20 shrink-0 items-center justify-center overflow-hidden bg-[#e6f0ed] text-2xl font-semibold text-[#00483a] ${rounded ? "rounded-full" : "rounded-xl"}`}>
-        {value ? <img src={value} alt="Selected preview" className="h-full w-full object-cover" /> : fallback}
+        {previewUrl || value ? <img src={previewUrl || value} alt="Profile image preview" className="h-full w-full object-cover" /> : fallback}
       </div>
       <div>
         <div className="flex flex-wrap gap-2">
           <label className="cursor-pointer rounded-lg border border-slate-300 px-3.5 py-2 text-sm font-semibold text-slate-700 transition hover:bg-slate-50">
             Choose image
-            <input type="file" accept="image/*" onChange={handleFile} className="sr-only" />
+            <input
+              type="file"
+              accept={onUpload ? "image/avif,image/gif,image/jpeg,image/png,image/webp" : "image/*"}
+              onChange={handleFile}
+              className="sr-only"
+              disabled={isUploading}
+            />
           </label>
-          {value && (
+          {selectedFile && (
+            <>
+              <button type="button" onClick={uploadSelection} disabled={isUploading} className={buttonPrimary}>
+                {isUploading ? "Uploading..." : "Upload image"}
+              </button>
+              <button type="button" onClick={cancelSelection} disabled={isUploading} className={buttonSecondary}>
+                Cancel
+              </button>
+            </>
+          )}
+          {!onUpload && value && (
             <button type="button" onClick={() => onChange("")} className={`rounded-lg px-3.5 py-2 text-sm font-semibold text-red-600 hover:bg-red-50 ${focusRing}`}>
               Remove
             </button>
           )}
         </div>
-        <p className="mt-2 text-xs text-slate-500">Image preview only. Maximum file size: 2 MB.</p>
+        <p className="mt-2 text-xs text-slate-500">
+          {onUpload ? "Maximum file size: 5 MB. Upload to save it to your account." : "Image preview only. Maximum file size: 2 MB."}
+        </p>
       </div>
     </div>
   );
@@ -274,6 +330,7 @@ function ConfirmModal({ title, description, onConfirm, onClose }) {
 
 export default function AdminSettings() {
   const queryClient = useQueryClient();
+  const setAuthUser = useAuthStore((state) => state.setUser);
   const [activeTab, setActiveTab] = useState("profile");
   const [settings, setSettings] = useState(readInitialSettings);
   const [savedSettings, setSavedSettings] = useState(readInitialSettings);
@@ -294,6 +351,15 @@ export default function AdminSettings() {
     mutationFn: updatePolicies,
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: queryKeys.settings.policies });
+    },
+  });
+  const profileImageMutation = useMutation({
+    mutationFn: uploadProfileImage,
+    onSuccess: (response) => {
+      if (!response?.success || !response.data) return;
+      queryClient.setQueryData(queryKeys.settings.profile, response);
+      setAuthUser(response.data);
+      setToast({ message: "Profile image updated.", type: "success" });
     },
   });
   const passwordLoading = passwordMutation.isPending;
@@ -379,6 +445,25 @@ export default function AdminSettings() {
 
 
   const notify = (message, type = "success") => setToast({ message, type });
+
+  const handleProfileImageUpload = async (file) => {
+    try {
+      const response = await profileImageMutation.mutateAsync(file);
+      if (!response?.success || !response.data) {
+        throw new Error(response?.message || "Profile image upload failed.");
+      }
+      return true;
+    } catch (error) {
+      notify(
+        error.response?.data?.message ||
+          error.response?.data?.extraDetails ||
+          error.message ||
+          "Profile image upload failed.",
+        "error"
+      );
+      return false;
+    }
+  };
 
   const updateSection = (section, key, value) => {
     setSettings((current) => ({
@@ -605,7 +690,14 @@ export default function AdminSettings() {
                   </p>
                 ) : (
                   <>
-                    <ImagePicker value={settings.profile.photo} onChange={(value) => updateSection("profile", "photo", value)} fallback={(settings.profile.name.trim()[0] || "A").toUpperCase()} rounded onError={(message) => notify(message, "error")} />
+                    <ImagePicker
+                      value={profileResponse?.data?.profileImage || profileResponse?.data?.profilePhoto || ""}
+                      onUpload={handleProfileImageUpload}
+                      isUploading={profileImageMutation.isPending}
+                      fallback={(settings.profile.name.trim()[0] || "A").toUpperCase()}
+                      rounded
+                      onError={(message) => notify(message, "error")}
+                    />
                     <div className="mt-6 grid gap-4 sm:grid-cols-2">
                       <Field label="Full name" error={errors.name} hint="Loaded from your account.">
                         <input className={inputClass} value={settings.profile.name} onChange={(e) => updateSection("profile", "name", e.target.value)} placeholder="Enter admin name" disabled />

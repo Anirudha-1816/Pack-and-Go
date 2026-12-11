@@ -13,6 +13,14 @@ const options = { withCredentials: true };
 export const getCurrentUser = () =>
   axios.get(`${API_URL}/users/get-current-user`, options).then((res) => res.data);
 
+export const uploadProfileImage = (file) => {
+  const formData = new FormData();
+  formData.append("media", file);
+  return axios
+    .put(`${API_URL}/users/profile-image`, formData, options)
+    .then((res) => res.data);
+};
+
 /**
  * Update password
  * PUT /users/update-password

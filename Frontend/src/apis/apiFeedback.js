@@ -14,7 +14,10 @@ function normalize(item) {
     targetId: target._id,
     targetName: target.name || target.title || target.destination || "Trip",
     targetImage: target.image || "",
-    user: { name: item.user?.name || "Traveler", image: item.user?.profileImage || "" },
+    user: {
+      name: item.user?.name || item.user?.fullName || "Traveler",
+      image: item.user?.profileImage || item.user?.profilePhoto || "",
+    },
     rating: item.rating,
     comment: item.comment,
     title: item.title,

@@ -1,9 +1,15 @@
 //npm imports 
 import bcrypt from "bcrypt";
 import jwt  from 'jsonwebtoken'
+import { Readable } from "stream";
 
 //Utils 
 import statusCode from "../../utils/statusCodes.js";
+import {
+  deleteMedia,
+  getCloudinaryImagePublicId,
+  uploadMedia,
+} from "../../services/cloudinaryService.js";
 
 //Utility Functions
 import { logActivity } from "../../controllers/admin/adminSettingsController.js";
@@ -199,6 +205,69 @@ export const getCurrentUser =  async (req,res,next) => {
 
   }
 }
+
+export const updateCurrentUserProfileImage = async (req, res, next) => {
+  let uploadedImage;
+  let saved = false;
+
+  try {
+    if (!["user", "admin"].includes(req.user?.role)) {
+      const error = new Error("User or admin access required.");
+      error.status = statusCode.FORBIDDEN;
+      return next(error);
+    }
+
+    if (!req.file?.buffer) {
+      const error = new Error("Choose a profile image to upload.");
+      error.status = statusCode.BAD_REQUEST;
+      return next(error);
+    }
+
+    const user = await User.findById(req.user.userId).select("+profileImagePublicId");
+    if (!user) {
+      const error = new Error("User not found.");
+      error.status = statusCode.NOT_FOUND;
+      return next(error);
+    }
+
+    const previousPublicId =
+      user.profileImagePublicId ||
+      getCloudinaryImagePublicId(user.profileImage || user.profilePhoto);
+    uploadedImage = await uploadMedia(Readable.from([req.file.buffer]), "image");
+
+    user.profileImage = uploadedImage.url;
+    user.profileImagePublicId = uploadedImage.publicId;
+    await user.save();
+    saved = true;
+
+    if (previousPublicId && previousPublicId !== uploadedImage.publicId) {
+      try {
+        await deleteMedia(previousPublicId);
+      } catch (cleanupError) {
+        console.error("Failed to remove replaced user profile image:", cleanupError);
+      }
+    }
+
+    const userData = user.toObject();
+    delete userData.password;
+    delete userData.profileImagePublicId;
+
+    return res.status(statusCode.OK).json({
+      success: true,
+      message: "Profile image updated successfully.",
+      data: userData,
+    });
+  } catch (error) {
+    if (uploadedImage?.publicId && !saved) {
+      try {
+        await deleteMedia(uploadedImage.publicId);
+      } catch (cleanupError) {
+        console.error("Failed to clean up an unsaved user profile image:", cleanupError);
+      }
+    }
+    return next(error);
+  }
+};
 
 //Update user password
 export const updatePassword = async (req, res, next) => {

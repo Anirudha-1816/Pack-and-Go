@@ -5,8 +5,7 @@ import { Readable } from "stream";
 import Operator from "../../models/users/operatorsModel.js";
 import OperatorTrip from "../../models/components/operatorTripModel.js";
 import Booking from "../../models/Bookings/bookingModel.js";
-import cloudinary from "../../configs/cloudinary.js";
-import { uploadMedia } from "../../services/cloudinaryService.js";
+import { deleteMedia, getCloudinaryImagePublicId, uploadMedia } from "../../services/cloudinaryService.js";
 import statusCode from "../../utils/statusCodes.js";
 import {
   createAuthSession,
@@ -57,9 +56,12 @@ export const createOperators = async (req, res, next) => {
       location: location.trim(),
       experience: yearsOfExperience,
       profileImage: uploadedImage?.url ?? "",
+      profileImagePublicId: uploadedImage?.publicId ?? "",
     });
 
-    const { password: _, ...operatorData } = operator.toObject();
+    const operatorData = operator.toObject();
+    delete operatorData.password;
+    delete operatorData.profileImagePublicId;
     return res.status(statusCode.CREATED).json({
       success: true,
       message: "Operator application submitted successfully.",
@@ -68,7 +70,7 @@ export const createOperators = async (req, res, next) => {
   } catch (err) {
     if (uploadedImage?.publicId) {
       try {
-        await cloudinary.uploader.destroy(uploadedImage.publicId);
+        await deleteMedia(uploadedImage.publicId);
       } catch (cleanupError) {
         console.error("Failed to clean up operator profile image:", cleanupError);
       }
@@ -252,6 +254,63 @@ export const getCurrentOperator = async (req, res, next) => {
     });
   } catch (err) {
     return next(err);
+  }
+};
+
+export const updateOperatorProfileImage = async (req, res, next) => {
+  let uploadedImage;
+  let saved = false;
+
+  try {
+    if (!req.file?.buffer) {
+      const error = new Error("Choose a profile image to upload.");
+      error.status = statusCode.BAD_REQUEST;
+      return next(error);
+    }
+
+    const operator = await Operator.findById(req.user.userId).select("+profileImagePublicId");
+    if (!operator) {
+      const error = new Error("Operator not found.");
+      error.status = statusCode.NOT_FOUND;
+      return next(error);
+    }
+
+    const previousPublicId =
+      operator.profileImagePublicId ||
+      getCloudinaryImagePublicId(operator.profileImage);
+    uploadedImage = await uploadMedia(Readable.from([req.file.buffer]), "image");
+
+    operator.profileImage = uploadedImage.url;
+    operator.profileImagePublicId = uploadedImage.publicId;
+    await operator.save();
+    saved = true;
+
+    if (previousPublicId && previousPublicId !== uploadedImage.publicId) {
+      try {
+        await deleteMedia(previousPublicId);
+      } catch (cleanupError) {
+        console.error("Failed to remove replaced operator profile image:", cleanupError);
+      }
+    }
+
+    const operatorData = operator.toObject();
+    delete operatorData.password;
+    delete operatorData.profileImagePublicId;
+
+    return res.status(statusCode.OK).json({
+      success: true,
+      message: "Profile image updated successfully.",
+      data: operatorData,
+    });
+  } catch (error) {
+    if (uploadedImage?.publicId && !saved) {
+      try {
+        await deleteMedia(uploadedImage.publicId);
+      } catch (cleanupError) {
+        console.error("Failed to clean up an unsaved operator profile image:", cleanupError);
+      }
+    }
+    return next(error);
   }
 };
 

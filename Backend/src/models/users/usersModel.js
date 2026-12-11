@@ -38,7 +38,6 @@ const userSchema = new mongoose.Schema(
       required: [true, "Password is required"],
       minlength: [8, "Password must be at least 8 characters"],
       maxlength: [60, "Password cannot exceed 60 characters"],
-      select: false,
     },
 
     role: {
@@ -61,6 +60,18 @@ const userSchema = new mongoose.Schema(
     profilePhoto: {
       type: String,
       trim: true,
+      default: "",
+    },
+
+    profileImage: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    profileImagePublicId: {
+      type: String,
+      select: false,
       default: "",
     },
 

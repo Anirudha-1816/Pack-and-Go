@@ -1,7 +1,7 @@
 // Pack & Go — Traveler Dashboard
 // Booking amounts are stored by the API in integer paise and formatted as INR here.
 
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useForm } from "react-hook-form";
 import { toast } from "react-toastify";
@@ -31,7 +31,7 @@ import {
   X,
 } from "lucide-react";
 import useAuthStore from "../../Stores/authStore";
-import apiUsers from "../../apis/apiUsers";
+import apiUsers, { uploadProfileImage } from "../../apis/apiUsers";
 import apiBooking from "../../apis/apiBooking";
 import { getNav } from "../Navbar/api";
 import styles from "./Dashboard.module.css";
@@ -116,6 +116,11 @@ const getInitials = (name = "") =>
     .map((part) => part[0])
     .join("")
     .toUpperCase();
+
+const getProfileImage = (user) =>
+  (typeof user?.profileImage === "string" && user.profileImage) ||
+  (typeof user?.profilePhoto === "string" && user.profilePhoto) ||
+  "";
 
 const displayValue = (value) => {
   if (value === null || value === undefined || value === "") return "Not provided";
@@ -289,7 +294,7 @@ function Brand({ logo }) {
 // Sidebar
 // -----------------------------------------------------------------------------
 
-function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout }) {
+function Sidebar({ displayName, email, profileImage, settingsOpen, onOpenSettings, onLogout }) {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [logo, setLogo] = useState("");
@@ -425,7 +430,9 @@ function Sidebar({ displayName, email, settingsOpen, onOpenSettings, onLogout })
           </button>
 
           <div className={styles.profileMini} title={tooltip(displayName)}>
-            <span className={styles.avatar} aria-hidden="true">{getInitials(displayName) || "T"}</span>
+            <span className={styles.avatar} aria-hidden="true">
+              {profileImage ? <img src={profileImage} alt="" /> : getInitials(displayName) || "T"}
+            </span>
             <span className={styles.profileMiniText}>
               <strong>{displayName}</strong>
               {email && <small>{email}</small>}
@@ -868,8 +875,13 @@ function Field({ label, aside, registration, error, invalid = false, type = "tex
   );
 }
 
-function ProfileForm({ initialName, onPreviewName }) {
+function ProfileForm({ initialName, user, onPreviewName, onProfileImageUpdated }) {
   const [notice, setNotice] = useState("");
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [imageError, setImageError] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const imageInput = useRef(null);
   const {
     register,
     handleSubmit,
@@ -879,6 +891,70 @@ function ProfileForm({ initialName, onPreviewName }) {
   } = useForm({ mode: "onTouched", defaultValues: { fullName: initialName } });
 
   const typedName = (watch("fullName") || "").trim();
+  const profileImage = previewUrl || getProfileImage(user);
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  function handleImageSelection(event) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const allowedTypes = ["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      cancelImageSelection();
+      setImageError("Choose a JPG, PNG, GIF, WebP, or AVIF image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      cancelImageSelection();
+      setImageError("Choose an image smaller than 5 MB.");
+      return;
+    }
+
+    setSelectedImage(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setImageError("");
+  }
+
+  function cancelImageSelection() {
+    setSelectedImage(null);
+    setPreviewUrl("");
+    setImageError("");
+  }
+
+  async function uploadSelectedImage() {
+    if (!selectedImage) return;
+
+    const formData = new FormData();
+    formData.append("media", selectedImage);
+    setIsUploadingImage(true);
+    setImageError("");
+
+    try {
+      const response = await uploadProfileImage(formData);
+      if (!response?.success || !response.data) {
+        throw new Error(response?.message || "Profile image upload failed.");
+      }
+      onProfileImageUpdated(response.data);
+      cancelImageSelection();
+      toast.success("Profile image updated.");
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        error.response?.data?.extraDetails ||
+        error.message ||
+        "Profile image upload failed. Please try again.";
+      setImageError(message);
+      toast.error(message);
+    } finally {
+      setIsUploadingImage(false);
+    }
+  }
 
   function handlePreview({ fullName }) {
     const updatedName = fullName.trim();
@@ -900,9 +976,50 @@ function ProfileForm({ initialName, onPreviewName }) {
       </div>
       <form className={styles.form} onSubmit={handleSubmit(handlePreview)} noValidate>
         <div className={styles.namePreview} aria-hidden="true">
-          <span className={styles.avatar}>{getInitials(typedName) || "T"}</span>
+          <span className={styles.avatar}>
+            {profileImage ? <img src={profileImage} alt="" /> : getInitials(typedName) || "T"}
+          </span>
           <div className={styles.identity}><strong>{typedName || "Your name"}</strong><span>How your name appears in Pack &amp; Go</span></div>
         </div>
+        <div className={styles.buttonRow}>
+          <input
+            ref={imageInput}
+            hidden
+            type="file"
+            accept="image/avif,image/gif,image/jpeg,image/png,image/webp"
+            onChange={handleImageSelection}
+          />
+          <button
+            type="button"
+            className={styles.secondaryButton}
+            onClick={() => imageInput.current?.click()}
+            disabled={isUploadingImage}
+          >
+            Choose photo
+          </button>
+          {selectedImage && (
+            <>
+              <button
+                type="button"
+                className={styles.primaryButton}
+                onClick={uploadSelectedImage}
+                disabled={isUploadingImage}
+              >
+                {isUploadingImage ? "Uploading..." : "Upload photo"}
+              </button>
+              <button
+                type="button"
+                className={styles.secondaryButton}
+                onClick={cancelImageSelection}
+                disabled={isUploadingImage}
+              >
+                Cancel
+              </button>
+            </>
+          )}
+        </div>
+        <p className={styles.hint}>Choose an image up to 5 MB. It is saved to your account after upload.</p>
+        {imageError && <p className={styles.errorText} role="alert">{imageError}</p>}
         <Field
           label="Full name"
           aside={`${typedName.length}/60`}
@@ -1025,7 +1142,7 @@ function PasswordForm() {
   );
 }
 
-function SettingsDrawer({ user, displayName, previewName, tripCount, loading, selected, onPreviewName, onCancelTrip, onClose }) {
+function SettingsDrawer({ user, displayName, previewName, tripCount, loading, selected, onPreviewName, onProfileImageUpdated, onCancelTrip, onClose }) {
   useEffect(() => {
     const handleKeyDown = (event) => {
       if (event.key === "Escape") onClose();
@@ -1057,7 +1174,9 @@ function SettingsDrawer({ user, displayName, previewName, tripCount, loading, se
 
         <div className={styles.drawerContent}>
           <section className={styles.drawerProfile} aria-label="Profile information">
-            <span className={styles.avatar} aria-hidden="true">{getInitials(displayName) || "T"}</span>
+            <span className={styles.avatar} aria-hidden="true">
+              {getProfileImage(user) ? <img src={getProfileImage(user)} alt="" /> : getInitials(displayName) || "T"}
+            </span>
             <div className={styles.identity}><strong>{displayName}</strong><span>{user?.email || "Email unavailable"}</span></div>
           </section>
 
@@ -1070,7 +1189,12 @@ function SettingsDrawer({ user, displayName, previewName, tripCount, loading, se
             <div><dt>Trips booked</dt><dd>{loading ? "Loading" : tripCount}</dd></div>
           </dl>
 
-          <ProfileForm initialName={previewName || user?.fullName || ""} onPreviewName={onPreviewName} />
+          <ProfileForm
+            initialName={previewName || user?.fullName || ""}
+            user={user}
+            onPreviewName={onPreviewName}
+            onProfileImageUpdated={onProfileImageUpdated}
+          />
           <PasswordForm />
 
           <section className={styles.drawerSection} aria-labelledby="trip-actions-title">
@@ -1104,6 +1228,7 @@ function SettingsDrawer({ user, displayName, previewName, tripCount, loading, se
 export default function Dashboard() {
   const navigate = useNavigate();
   const user = useAuthStore((state) => state.user);
+  const setUser = useAuthStore((state) => state.setUser);
   const logout = useAuthStore((state) => state.logout);
   const {
     bookings,
@@ -1141,6 +1266,7 @@ export default function Dashboard() {
         <Sidebar
           displayName={displayName}
           email={user?.email}
+          profileImage={getProfileImage(user)}
           settingsOpen={settingsOpen}
           onOpenSettings={() => setSettingsOpen(true)}
           onLogout={handleLogout}
@@ -1160,6 +1286,7 @@ export default function Dashboard() {
               loading={loading}
               selected={selected}
               onPreviewName={setProfilePreviewName}
+              onProfileImageUpdated={setUser}
               onCancelTrip={cancelLocally}
               onClose={closeSettings}
             />

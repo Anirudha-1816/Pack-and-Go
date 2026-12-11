@@ -1,6 +1,13 @@
 import multer from "multer";
 
 const storage = multer.memoryStorage();
+const allowedImageTypes = new Set([
+  "image/avif",
+  "image/gif",
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+]);
 
 const upload = multer({
   storage,
@@ -8,10 +15,10 @@ const upload = multer({
     fileSize: 5 * 1024 * 1024, // 5 MB
   },
   fileFilter: (req, file, cb) => {
-    if (file.mimetype.startsWith("image/")) {
+    if (allowedImageTypes.has(file.mimetype)) {
       cb(null, true);
     } else {
-      const error = new Error("Only images are allowed");
+      const error = new Error("Use a JPG, PNG, GIF, WebP, or AVIF image.");
       error.status = 415;
       cb(error);
     }
@@ -36,3 +43,5 @@ export const uploadOperatorImage = (req, res, next) => {
     next(error);
   });
 };
+
+export const uploadProfileImage = uploadOperatorImage;

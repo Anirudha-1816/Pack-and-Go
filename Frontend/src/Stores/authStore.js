@@ -63,6 +63,14 @@ const useAuthStore = create((set) => ({
     }
   },
 
+  setUser: (user) => {
+    set({
+      user: user || null,
+      isAuthenticated: Boolean(user),
+      isLoading: false,
+    });
+  },
+
   // Logout the user.
   logout: async () => {
     try {

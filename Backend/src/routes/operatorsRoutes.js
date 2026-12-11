@@ -10,6 +10,7 @@ import {
   updateOperatorRequestStatus,
   getOperatorThemePreference,
   updateOperatorThemePreference,
+  updateOperatorProfileImage,
 } from '../controllers/operators/operatorsControllers.js'
 import { uploadOperatorImage } from '../middlewares/Uploads/operatorUploadMiddleware.js'
 import checkForAuth from '../middlewares/Authentication/checkForAuth.js'
@@ -23,6 +24,7 @@ operatorsRouter.post('/register', uploadOperatorImage, createOperators)
 operatorsRouter.post('/login', loginOperators)
 operatorsRouter.post('/logout', checkForAuth, checkForOperator, logoutOperator)
 operatorsRouter.get('/me', checkForAuth, checkForOperator, getCurrentOperator)
+operatorsRouter.put('/profile-image', checkForAuth, checkForOperator, uploadOperatorImage, updateOperatorProfileImage)
 operatorsRouter.get('/trips', checkForAuth, checkForOperator, getOperatorTrips)
 operatorsRouter.get('/bookings', checkForAuth, checkForOperator, getOperatorBookings)
 operatorsRouter.get('/all', checkForAuth, checkForAdmin, getAllOperatorsReq)

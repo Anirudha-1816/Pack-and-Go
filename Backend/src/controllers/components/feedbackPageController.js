@@ -62,7 +62,7 @@ function formatFeedback(feedback, target) {
     targetImage: targetInfo.image,
     user: {
       name: user?.fullName || user?.name || "Traveler",
-      image: user?.profileImage || user?.image || "",
+      image: user?.profileImage || user?.profilePhoto || user?.image || "",
     },
     rating: feedback.rating,
     comment: feedback.comment,
@@ -189,7 +189,7 @@ export async function getFeedbackPage(req, res, next) {
 
     const [feedback, total] = await Promise.all([
       Feedback.find(filter)
-        .populate("user", "fullName profileImage")
+        .populate("user", "fullName profileImage profilePhoto")
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -219,7 +219,7 @@ export async function getFeedbackTrips(req, res, next) {
       feedbackType: "NORMAL",
       moderationStatus: "APPROVED",
     })
-      .populate("user", "fullName profileImage")
+      .populate("user", "fullName profileImage profilePhoto")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -255,7 +255,7 @@ export async function getFeedbackTrips(req, res, next) {
       group.reviews.push({
         id: String(item._id),
         name: item.user?.fullName || item.user?.name || "Traveler",
-        avatar: item.user?.profileImage || item.user?.image || "",
+        avatar: item.user?.profileImage || item.user?.profilePhoto || item.user?.image || "",
         rating: item.rating,
         text: item.comment || "",
       });
@@ -295,7 +295,7 @@ export async function createNormalFeedback(req, res, next) {
 
     const [target, user] = await Promise.all([
       findTarget(targetType, targetId),
-      User.findById(userId).select("fullName profileImage").lean(),
+      User.findById(userId).select("fullName profileImage profilePhoto").lean(),
     ]);
     if (!user) {
       throw apiError("Your account could not be found.", statusCode.UNAUTHORIZED);
@@ -345,7 +345,7 @@ export async function createSpecialFeedback(req, res, next) {
 
     const [target, user] = await Promise.all([
       findTarget(targetType, targetId),
-      User.findById(userId).select("fullName profileImage").lean(),
+      User.findById(userId).select("fullName profileImage profilePhoto").lean(),
     ]);
     if (!user) {
       throw apiError("Your account could not be found.", statusCode.UNAUTHORIZED);
@@ -398,7 +398,7 @@ export async function getFeedbackForModeration(req, res, next) {
 
     const [feedback, total] = await Promise.all([
       Feedback.find(filter)
-        .populate("user", "fullName profileImage email")
+        .populate("user", "fullName profileImage profilePhoto email")
         .sort({ createdAt: -1 })
         .skip((page - 1) * limit)
         .limit(limit)
@@ -457,7 +457,7 @@ export async function moderateFeedback(req, res, next) {
 
     const [target, user] = await Promise.all([
       Trip.findById(feedback.targetId).select(TARGET_FIELDS).lean(),
-      User.findById(feedback.user).select("fullName profileImage").lean(),
+      User.findById(feedback.user).select("fullName profileImage profilePhoto").lean(),
     ]);
 
     return res.status(statusCode.OK).json({

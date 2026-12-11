@@ -59,7 +59,7 @@ export const getAllFeedback = async (req, res, next) => {
 
     const [feedback, total] = await Promise.all([
       Feedback.find(filter)
-        .populate("user", "fullName profileImage")
+        .populate("user", "fullName profileImage profilePhoto")
         .populate("trip", "title from to tripIdentifier")
         .sort(sortOptions[sortBy] || sortOptions.newest)
         .skip(skip)
@@ -143,7 +143,7 @@ export const getFeedbackStats = async (req, res, next) => {
 export const getFeedbackById = async (req, res, next) => {
   try {
     const feedback = await Feedback.findById(req.params.id)
-      .populate("user", "fullName profileImage")
+      .populate("user", "fullName profileImage profilePhoto")
       .populate("trip", "title from to tripIdentifier");
 
     if (!feedback || feedback.status !== "approved" || feedback.isDeleted) {
@@ -201,7 +201,7 @@ export const createFeedback = async (req, res, next) => {
 
     // Populate for response
     const populatedFeedback = await Feedback.findById(feedback._id)
-      .populate("user", "fullName profileImage")
+      .populate("user", "fullName profileImage profilePhoto")
       .populate("trip", "title from to tripIdentifier");
 
     return res.status(statusCode.CREATED).json({
@@ -271,7 +271,7 @@ export const updateFeedback = async (req, res, next) => {
       },
       { new: true, runValidators: true }
     )
-      .populate("user", "fullName profileImage")
+      .populate("user", "fullName profileImage profilePhoto")
       .populate("trip", "title from to tripIdentifier");
 
     return res.status(statusCode.OK).json({
@@ -406,7 +406,7 @@ export const getAllFeedbackForAdmin = async (req, res, next) => {
 
     const [feedback, total] = await Promise.all([
       Feedback.find(filter)
-        .populate("user", "fullName email profileImage")
+        .populate("user", "fullName email profileImage profilePhoto")
         .populate("trip", "title tripIdentifier")
         .sort(sortOptions[sortBy] || { createdAt: -1 })
         .skip(skip)

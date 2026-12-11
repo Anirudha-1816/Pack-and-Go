@@ -1,7 +1,8 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import toast from "react-hot-toast";
 import SessionsModal from "../Settings/components/SessionsModal";
+import tripsApi from "../../apis/tripsApi";
 import "./SettingsPageModule.css";
 
 const sections = [
@@ -69,7 +70,7 @@ function Row({ title, hint, children }) {
 
 // ---------- sections ----------
 
-function Profile() {
+function Profile({ user, onProfileUpdated }) {
   const [form, setForm] = useState({
     name: "Tanuu Shree",
     company: "Null ",
@@ -78,15 +79,118 @@ function Profile() {
     city: "Jaipur",
     bio: "We host trips and experiences across Rajasthan.",
   });
+  const [selectedImage, setSelectedImage] = useState(null);
+  const [previewUrl, setPreviewUrl] = useState("");
+  const [imageError, setImageError] = useState("");
+  const [isUploadingImage, setIsUploadingImage] = useState(false);
+  const imageInput = useRef(null);
 
   const change = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+  useEffect(() => {
+    return () => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
+    };
+  }, [previewUrl]);
+
+  const handleImageSelection = (event) => {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+
+    const allowedTypes = ["image/avif", "image/gif", "image/jpeg", "image/png", "image/webp"];
+    if (!allowedTypes.includes(file.type)) {
+      cancelImageSelection();
+      setImageError("Choose a JPG, PNG, GIF, WebP, or AVIF image.");
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      cancelImageSelection();
+      setImageError("Choose an image smaller than 5 MB.");
+      return;
+    }
+
+    setSelectedImage(file);
+    setPreviewUrl(URL.createObjectURL(file));
+    setImageError("");
+  };
+
+  const cancelImageSelection = () => {
+    setSelectedImage(null);
+    setPreviewUrl("");
+    setImageError("");
+  };
+
+  const uploadSelectedImage = async () => {
+    if (!selectedImage) return;
+
+    const formData = new FormData();
+    formData.append("media", selectedImage);
+    setIsUploadingImage(true);
+    setImageError("");
+
+    try {
+      const { data } = await tripsApi.put("/profile-image", formData);
+      if (!data?.success || !data.data) {
+        throw new Error(data?.message || "Profile image upload failed.");
+      }
+      onProfileUpdated(data.data);
+      cancelImageSelection();
+      toast.success("Profile image updated.");
+    } catch (error) {
+      const message =
+        error.response?.data?.message ||
+        error.response?.data?.extraDetails ||
+        error.message ||
+        "Profile image upload failed. Please try again.";
+      setImageError(message);
+      toast.error(message);
+    } finally {
+      setIsUploadingImage(false);
+    }
+  };
 
   return (
     <div>
       <Heading title="Profile" hint="This is what travellers see on your trips." />
       <div className="sm-avatar-row">
-        <div className="sm-avatar">TS</div>
-        <button className="sm-btn-outline">Change photo</button>
+        <div className="sm-avatar">
+          {previewUrl || user?.profileImage ? (
+            <img src={previewUrl || user.profileImage} alt="" />
+          ) : (
+            user?.name?.trim()?.charAt(0).toUpperCase() || "O"
+          )}
+        </div>
+        <div>
+          <input
+            ref={imageInput}
+            type="file"
+            accept="image/avif,image/gif,image/jpeg,image/png,image/webp"
+            onChange={handleImageSelection}
+            hidden
+          />
+          <div className="sm-photo-actions">
+            <button
+              type="button"
+              className="sm-btn-outline"
+              onClick={() => imageInput.current?.click()}
+              disabled={isUploadingImage}
+            >
+              Change photo
+            </button>
+            {selectedImage && (
+              <>
+                <button type="button" className="sm-btn" onClick={uploadSelectedImage} disabled={isUploadingImage}>
+                  {isUploadingImage ? "Uploading..." : "Upload photo"}
+                </button>
+                <button type="button" className="sm-btn-outline" onClick={cancelImageSelection} disabled={isUploadingImage}>
+                  Cancel
+                </button>
+              </>
+            )}
+          </div>
+          {imageError && <p className="sm-error" role="alert">{imageError}</p>}
+        </div>
       </div>
       <div className="sm-grid">
         <Field label="Full name" name="name" value={form.name} onChange={change} />
@@ -344,7 +448,7 @@ const SAMPLE_SESSIONS = [
   { id: 3, device: "MacBook", type: "laptop", browser: "Safari", place: "Delhi, India", lastActive: "2 days ago", current: false },
 ];
 
-export default function SettingsModal({ open, onClose }) {
+export default function SettingsModal({ open, onClose, user, onProfileUpdated }) {
   const [active, setActive] = useState("Profile");
   const [sessions, setSessions] = useState(SAMPLE_SESSIONS);
   const [sessionsOpen, setSessionsOpen] = useState(false);
@@ -400,7 +504,7 @@ export default function SettingsModal({ open, onClose }) {
             <button className="sm-close" onClick={onClose} aria-label="Close settings">
               ✕
             </button>
-            {active === "Profile" && <Profile />}
+            {active === "Profile" && <Profile user={user} onProfileUpdated={onProfileUpdated} />}
             {active === "Notifications" && <Notifications />}
             {active === "Availability" && <Availability />}
             {active === "Security" && (
