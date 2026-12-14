@@ -4,9 +4,12 @@ import { UAParser } from "ua-parser-js";
 export const getDeviceInfo = (userAgent) => {
   const parser = new UAParser(userAgent || "");
   const result = parser.getResult();
+  const deviceType =
+    result.device.type ||
+    (result.browser.name || result.os.name ? "desktop" : "unknown");
 
   return {
-    deviceType: result.device.type || "unknown",
+    deviceType,
 
     operatingSystem:
       [

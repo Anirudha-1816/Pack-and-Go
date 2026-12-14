@@ -1628,6 +1628,93 @@
   box-shadow: 0 8px 24px rgba(12, 36, 51, 0.05);
 }
 
+.sessionList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.sessionCard {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: #fbfdfc;
+}
+
+.sessionHeading,
+.sessionDevice {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.sessionHeading {
+  justify-content: space-between;
+}
+
+.sessionDevice {
+  min-width: 0;
+  color: var(--primary);
+}
+
+.sessionDevice > div {
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+}
+
+.sessionDevice strong {
+  overflow: hidden;
+  color: var(--text);
+  font-size: 0.78rem;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sessionDevice span,
+.sessionDetails {
+  color: var(--text-muted);
+  font-size: 0.68rem;
+}
+
+.sessionDetails {
+  overflow-wrap: anywhere;
+}
+
+.currentSessionBadge {
+  flex: 0 0 auto;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary);
+  font-size: 0.65rem;
+  font-weight: 800;
+}
+
+.revokeSessionButton {
+  flex: 0 0 auto;
+  padding: 6px 9px;
+  border: 1px solid #e6b7b2;
+  border-radius: 8px;
+  background: #fff;
+  color: #9f1d14;
+  font-size: 0.68rem;
+  font-weight: 800;
+  cursor: pointer;
+}
+
+.revokeSessionButton:hover:not(:disabled) {
+  background: #fff6f5;
+}
+
+.revokeSessionButton:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
 .sectionTitle {
   display: flex;
   align-items: center;

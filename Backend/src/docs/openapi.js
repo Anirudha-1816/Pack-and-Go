@@ -77,6 +77,33 @@ const openApiSpec = {
         responses: { "200": ok, "401": errorResponse, default: errorResponse },
       },
     },
+    "/users/sessions": {
+      get: {
+        tags: ["Accounts"],
+        summary: "List active sign-in sessions",
+        description: "Returns device and activity details for the signed-in account without exposing authentication session identifiers.",
+        security: [{ cookieAuth: [] }],
+        responses: { "200": ok, "401": errorResponse, default: errorResponse },
+      },
+    },
+    "/users/sessions/{sessionRecordId}": {
+      delete: {
+        tags: ["Accounts"],
+        summary: "Log out another active session",
+        description: "Revokes an active session owned by the signed-in account. The current session cannot be revoked with this operation.",
+        security: [{ cookieAuth: [] }],
+        parameters: [
+          idParameter("sessionRecordId", "MongoDB ID of the session record to revoke."),
+        ],
+        responses: {
+          "200": ok,
+          "400": errorResponse,
+          "401": errorResponse,
+          "404": errorResponse,
+          default: errorResponse,
+        },
+      },
+    },
     "/users/get-current-user": {
       get: {
         tags: ["Accounts"],

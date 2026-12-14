@@ -23,12 +23,14 @@ const checkForAuth = async (req, res, next) => {
     const roleFilter = role === "user"
       ? { $or: [{ role: "user" }, { role: { $exists: false } }] }
       : { role };
-    const session = await Session.findOne({
+    const session = await Session.findOneAndUpdate({
       user: decoded.userId,
       ...roleFilter,
       sessionId: decoded.sessionId,
       isRevoked: false,
       expiresAt: { $gt: new Date() },
+    }, {
+      $set: { lastActive: new Date() },
     }).select("_id");
 
     if (!session) {

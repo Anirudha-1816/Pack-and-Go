@@ -34,6 +34,40 @@ export const revokeAuthSession = async (principal) => {
   );
 };
 
+export const getActiveAuthSessions = async (principal) => {
+  if (!principal?.sessionId || !principal?.userId) return [];
+
+  return Session.find({
+    user: principal.userId,
+    ...roleFilter(principal.role || "user"),
+    isRevoked: false,
+    expiresAt: { $gt: new Date() },
+  })
+    .select(
+      "_id sessionId deviceType operatingSystem browser ipAddress location lastActive expiresAt createdAt"
+    )
+    .sort({ lastActive: -1 })
+    .lean();
+};
+
+export const revokeOtherAuthSession = async (principal, sessionRecordId) => {
+  if (!principal?.sessionId || !principal?.userId) return false;
+
+  const result = await Session.updateOne(
+    {
+      _id: sessionRecordId,
+      user: principal.userId,
+      ...roleFilter(principal.role || "user"),
+      sessionId: { $ne: principal.sessionId },
+      isRevoked: false,
+      expiresAt: { $gt: new Date() },
+    },
+    { $set: { isRevoked: true } }
+  );
+
+  return result.modifiedCount === 1;
+};
+
 export const revokeOtherAuthSessions = async (principal) => {
   if (!principal?.sessionId || !principal?.userId) return;
 

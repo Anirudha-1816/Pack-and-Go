@@ -20,11 +20,14 @@ import {
   Luggage,
   MapPin,
   Menu,
+  Monitor,
   PanelLeftClose,
   PanelLeftOpen,
   PlaneTakeoff,
   Settings,
+  Smartphone,
   Sparkles,
+  Tablet,
   Ticket,
   Users,
   Wallet,
@@ -1163,6 +1166,134 @@ function PasswordModal({ open, onClose }) {
   );
 }
 
+function SessionManagement() {
+  const [sessions, setSessions] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [revokingId, setRevokingId] = useState("");
+
+  useEffect(() => {
+    let active = true;
+
+    async function loadSessions() {
+      setLoading(true);
+      setError("");
+      try {
+        const response = await apiUsers.get("/sessions");
+        const activeSessions = response.data?.data;
+        if (!Array.isArray(activeSessions)) {
+          throw new Error("The server returned an invalid session list.");
+        }
+        if (active) setSessions(activeSessions);
+      } catch (requestError) {
+        if (active) {
+          setError(
+            requestError.response?.data?.message ||
+              requestError.message ||
+              "Could not load active sessions."
+          );
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+
+    loadSessions();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  async function handleRevoke(session) {
+    setRevokingId(session.id);
+    setError("");
+    try {
+      await apiUsers.delete(`/sessions/${encodeURIComponent(session.id)}`);
+      setSessions((current) => current.filter(({ id }) => id !== session.id));
+      toast.success("Device logged out.");
+    } catch (requestError) {
+      const message =
+        requestError.response?.data?.message ||
+        "Could not log out this device. Please try again.";
+      setError(message);
+      toast.error(message);
+    } finally {
+      setRevokingId("");
+    }
+  }
+
+  return (
+    <section className={styles.drawerSection} aria-labelledby="active-sessions-title">
+      <div className={styles.sectionTitle}>
+        <div>
+          <span className={styles.sectionEyebrow}>SECURITY</span>
+          <h3 id="active-sessions-title">Active devices</h3>
+        </div>
+      </div>
+
+      {loading && <p className={styles.hint} role="status">Loading active sessions...</p>}
+      {!loading && error && <p className={styles.errorText} role="alert">{error}</p>}
+      {!loading && !error && sessions.length === 0 && (
+        <p className={styles.hint}>No active sessions found.</p>
+      )}
+      {!loading && sessions.length > 0 && (
+        <ul className={styles.sessionList}>
+          {sessions.map((session) => {
+            const DeviceIcon =
+              session.deviceType === "mobile"
+                ? Smartphone
+                : session.deviceType === "tablet"
+                  ? Tablet
+                  : Monitor;
+            const location = [
+              session.location?.city,
+              session.location?.region,
+              session.location?.country,
+            ].filter((part) => part && part !== "Unknown").join(", ");
+
+            return (
+              <li className={styles.sessionCard} key={session.id}>
+                <div className={styles.sessionHeading}>
+                  <div className={styles.sessionDevice}>
+                    <DeviceIcon size={20} aria-hidden="true" />
+                    <div>
+                      <strong>{session.browser || "Unknown browser"}</strong>
+                      <span>
+                        {[session.operatingSystem, session.deviceType]
+                          .filter(Boolean)
+                          .join(" · ")}
+                      </span>
+                    </div>
+                  </div>
+                  {session.isCurrent ? (
+                    <span className={styles.currentSessionBadge}>This device</span>
+                  ) : (
+                    <button
+                      type="button"
+                      className={styles.revokeSessionButton}
+                      disabled={revokingId === session.id}
+                      onClick={() => handleRevoke(session)}
+                    >
+                      {revokingId === session.id ? "Logging out..." : "Log out"}
+                    </button>
+                  )}
+                </div>
+                <p className={styles.sessionDetails}>
+                  {location || "Location unavailable"}{session.ipAddress ? ` · ${session.ipAddress}` : ""}
+                </p>
+                <p className={styles.sessionDetails}>
+                  Last active: {session.lastActive ? new Date(session.lastActive).toLocaleString() : "Unknown"}
+                  {session.expiresAt && ` · Expires ${new Date(session.expiresAt).toLocaleDateString()}`}
+                </p>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </section>
+  );
+}
+
 function SettingsDrawer({ user, displayName, previewName, tripCount, loading, selected, onPreviewName, onProfileImageUpdated, onCancelTrip, onClose }) {
   const [passwordOpen, setPasswordOpen] = useState(false);
 
@@ -1223,6 +1354,7 @@ function SettingsDrawer({ user, displayName, previewName, tripCount, loading, se
             onPreviewName={onPreviewName}
             onProfileImageUpdated={onProfileImageUpdated}
           />
+          <SessionManagement />
           <section className={`${styles.drawerSection} ${styles.passwordSection}`} aria-labelledby="password-security-title">
             <div className={styles.passwordSectionIcon} aria-hidden="true">
               <Settings size={20} />

@@ -1,6 +1,7 @@
 //npm imports 
 import bcrypt from "bcrypt";
 import jwt  from 'jsonwebtoken'
+import mongoose from "mongoose";
 import { Readable } from "stream";
 
 //Utils 
@@ -15,6 +16,8 @@ import {
 import { logActivity } from "../../controllers/admin/adminSettingsController.js";
 import {
   createAuthSession,
+  getActiveAuthSessions,
+  revokeOtherAuthSession,
   revokeAuthSession,
   revokeOtherAuthSessions,
 } from "../../utils/sessions/authSession.js";
@@ -175,6 +178,48 @@ export const logoutUser = async (req, res, next) => {
     return res.status(statusCode.OK).json({
       success: true,
       message: "Logged out successfully",
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const getAuthSessions = async (req, res, next) => {
+  try {
+    const sessions = await getActiveAuthSessions(req.user);
+
+    return res.status(statusCode.OK).json({
+      success: true,
+      data: sessions.map(({ _id, sessionId, ...session }) => ({
+        id: _id,
+        ...session,
+        isCurrent: sessionId === req.user.sessionId,
+      })),
+    });
+  } catch (error) {
+    return next(error);
+  }
+};
+
+export const revokeOtherSession = async (req, res, next) => {
+  try {
+    const { sessionRecordId } = req.params;
+    if (!mongoose.isValidObjectId(sessionRecordId)) {
+      const error = new Error("Invalid session identifier.");
+      error.status = statusCode.BAD_REQUEST;
+      return next(error);
+    }
+
+    const revoked = await revokeOtherAuthSession(req.user, sessionRecordId);
+    if (!revoked) {
+      const error = new Error("Active session not found.");
+      error.status = statusCode.NOT_FOUND;
+      return next(error);
+    }
+
+    return res.status(statusCode.OK).json({
+      success: true,
+      message: "Session logged out successfully.",
     });
   } catch (error) {
     return next(error);

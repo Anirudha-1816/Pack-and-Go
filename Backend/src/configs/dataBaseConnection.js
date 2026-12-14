@@ -9,6 +9,7 @@ const connectToDataBase = async()=>{
         // console.log(err)
         console.log(err.message)
         console.log(`DataBase connection failed ${err}`)
+        process.exit(1)
     }
 }
 

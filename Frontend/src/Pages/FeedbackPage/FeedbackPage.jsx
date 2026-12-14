@@ -9,7 +9,7 @@ import AddFeedbackModal from "./AddFeedbackModal";
 const SLOT_COUNT = 4; // user media shown at once on desktop and tablet
 const ROTATE_MS = 3500; // desktop + tablet: one tile is swapped this often
 const STORY_MS = 4500; // mobile: each moment stays this long, like a story
-const TRANSITION_MS = { desktop: 1200, tablet: 1200, mobile: 800 }; // also drives the CSS (--dur)
+const TRANSITION_MS = { desktop: 900, tablet: 900, mobile: 650 }; // also drives the CSS (--dur)
 
 const TYPES = [
   { id: "All", label: "All" },
@@ -35,10 +35,11 @@ const PADDING = { desktop: "px-12 pb-24 pt-24", tablet: "px-6 pb-24 pt-24", mobi
 const STYLES = `
 .fb-root {
   --ink: #0b2b33; --muted: #52666d; --teal: #0f9d8a; --coral: #ff6b4a; --paper: #f6faf9;
-  --ease: cubic-bezier(.77, 0, .18, 1);
+  --ease: cubic-bezier(.65, 0, .2, 1);
   color: var(--ink);
+  touch-action: none; /* swipes are handled in useTripScroll, so the browser must not pan or pull-to-refresh */
 }
-.fb-root button { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.fb-root button { -webkit-tap-highlight-color: transparent; }
 
 /* surfaces */
 .fb-paper   { background: var(--paper); }
@@ -77,7 +78,7 @@ const STYLES = `
 @keyframes fb-progress { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 @keyframes fb-bounce   { 50% { transform: translateY(5px); } }
 
-.fb-rise     { animation: fb-rise .9s cubic-bezier(.2, .7, .2, 1) both; animation-delay: var(--delay, 0s); }
+.fb-rise     { animation: fb-rise .7s cubic-bezier(.2, .7, .2, 1) both; animation-delay: var(--delay, 0s); }
 .fb-float    { animation: fb-float 6s ease-in-out infinite; animation-delay: var(--delay, 0s); }
 .fb-kenburns { animation: fb-kenburns 20s ease-in-out infinite alternate; }
 .fb-in       { animation: fb-in .9s ease both; }
@@ -115,6 +116,105 @@ function useLayout() {
     return () => lists.forEach((l) => l.removeEventListener("change", update));
   }, []);
   return layout;
+}
+
+/* ============================================================
+   SCROLL: wheel, trackpad, touch and keyboard all end up in go()
+   ============================================================ */
+
+const WHEEL_THRESHOLD = 40; // px of scrolling (added up) that means "next trip". Lower = more sensitive
+const WHEEL_IDLE_MS = 120; // a pause this long means the scroll gesture is over
+const SWIPE_DISTANCE = 45; // px of finger travel that counts as a swipe
+const FLICK_DISTANCE = 20; // a quick flick can be shorter...
+const FLICK_SPEED = 0.4; // ...if it is faster than this (px per ms)
+
+// Some mice (Firefox) report lines or pages instead of pixels
+function wheelPixels(e) {
+  if (e.deltaMode === 1) return e.deltaY * 40;
+  if (e.deltaMode === 2) return e.deltaY * window.innerHeight;
+  return e.deltaY;
+}
+
+function useTripScroll({ go, index, busy, enabled }) {
+  const wheel = useRef({ sum: 0, last: 0, lastSize: 0, settling: false });
+
+  useEffect(() => {
+    if (!enabled) return;
+    const w = wheel.current;
+    let touch = null;
+
+    // Mouse wheel and trackpad. A trackpad sends many tiny events, and keeps sending shrinking ones
+    // after the fingers lift. So we add the movement up, and then ignore the tail of the same swipe.
+    function onWheel(e) {
+      if (e.ctrlKey || Math.abs(e.deltaY) < Math.abs(e.deltaX)) return; // pinch zoom or sideways swipe
+      const size = wheelPixels(e);
+      const gap = e.timeStamp - w.last;
+      const reversed = w.lastSize !== 0 && Math.sign(size) !== Math.sign(w.lastSize);
+      const speedingUp = Math.abs(size) > Math.abs(w.lastSize) + 8; // a new swipe starts strong
+      w.last = e.timeStamp;
+      w.lastSize = size;
+
+      if (busy.current) return; // a transition is playing
+      if (gap > WHEEL_IDLE_MS || reversed) w.sum = 0;
+
+      if (w.settling) {
+        if (gap <= WHEEL_IDLE_MS && !reversed && !speedingUp) return; // still the tail of the last swipe
+        w.settling = false;
+        w.sum = 0;
+      }
+
+      w.sum += size;
+      if (Math.abs(w.sum) >= WHEEL_THRESHOLD) {
+        if (go(index + Math.sign(w.sum))) w.settling = true;
+        w.sum = 0;
+      }
+    }
+
+    // Touch: the trip changes while the finger is still moving, so it feels instant
+    function onTouchStart(e) {
+      const t = e.touches[0];
+      touch = e.touches.length === 1 ? { x: t.clientX, y: t.clientY, time: e.timeStamp, done: false } : null;
+    }
+    function onTouchMove(e) {
+      if (!touch || touch.done || e.touches.length !== 1) return;
+      const dx = e.touches[0].clientX - touch.x;
+      const dy = touch.y - e.touches[0].clientY;
+      // Only mostly-vertical movement counts, so sideways swipes can be used inside a trip
+      if (Math.abs(dy) > SWIPE_DISTANCE && Math.abs(dy) > Math.abs(dx)) {
+        touch.done = true;
+        go(index + (dy > 0 ? 1 : -1));
+      }
+    }
+    function onTouchEnd(e) {
+      if (touch && !touch.done) {
+        const dx = e.changedTouches[0].clientX - touch.x;
+        const dy = touch.y - e.changedTouches[0].clientY;
+        const speed = Math.abs(dy) / Math.max(1, e.timeStamp - touch.time);
+        if (Math.abs(dy) > FLICK_DISTANCE && Math.abs(dy) > Math.abs(dx) && speed > FLICK_SPEED) go(index + (dy > 0 ? 1 : -1));
+      }
+      touch = null;
+    }
+
+    function onKey(e) {
+      if (e.key === "ArrowDown" || e.key === "PageDown") go(index + 1);
+      if (e.key === "ArrowUp" || e.key === "PageUp") go(index - 1);
+    }
+
+    window.addEventListener("wheel", onWheel, { passive: true });
+    window.addEventListener("touchstart", onTouchStart, { passive: true });
+    window.addEventListener("touchmove", onTouchMove, { passive: true });
+    window.addEventListener("touchend", onTouchEnd);
+    window.addEventListener("touchcancel", onTouchEnd);
+    window.addEventListener("keydown", onKey);
+    return () => {
+      window.removeEventListener("wheel", onWheel);
+      window.removeEventListener("touchstart", onTouchStart);
+      window.removeEventListener("touchmove", onTouchMove);
+      window.removeEventListener("touchend", onTouchEnd);
+      window.removeEventListener("touchcancel", onTouchEnd);
+      window.removeEventListener("keydown", onKey);
+    };
+  }, [go, index, busy, enabled]);
 }
 
 // Cloudinary can give a still frame of a video if we ask for .jpg
@@ -229,7 +329,7 @@ function TripInfo({ group, summary, ruled }) {
 // Trip image in a white card, same style as the cards on the landing page
 function TripCard({ group, summary, className }) {
   return (
-    <div className={`fb-rise fb-surface flex flex-col rounded-[2rem] p-3 ${className}`} style={{ "--delay": "350ms" }}>
+    <div className={`fb-rise fb-surface flex flex-col rounded-[2rem] p-3 ${className}`} style={{ "--delay": "250ms" }}>
       <div className="fb-chip relative min-h-0 flex-1 overflow-hidden rounded-3xl">
         <img src={coverOf(group)} alt={group.name} className="fb-kenburns absolute inset-0 h-full w-full object-cover" />
       </div>
@@ -252,7 +352,7 @@ function DesktopStage({ group, summary, tiles }) {
       {tiles.map(
         (tile, i) =>
           tile && (
-            <div key={i} className={`fb-rise absolute ${SLOT_POS[i]}`} style={{ "--delay": `${600 + i * 140}ms` }}>
+            <div key={i} className={`fb-rise absolute ${SLOT_POS[i]}`} style={{ "--delay": `${400 + i * 100}ms` }}>
               <div className="fb-float h-full w-full" style={{ rotate: `${TILT[i]}deg` }}>
                 {tile}
               </div>
@@ -272,7 +372,7 @@ function TabletStage({ group, summary, tiles }) {
         {tiles.map(
           (tile, i) =>
             tile && (
-              <div key={i} className="fb-rise min-h-0" style={{ "--delay": `${500 + i * 120}ms`, rotate: `${TILT[i] / 2}deg` }}>
+              <div key={i} className="fb-rise min-h-0" style={{ "--delay": `${350 + i * 100}ms`, rotate: `${TILT[i] / 2}deg` }}>
                 {tile}
               </div>
             )
@@ -312,13 +412,13 @@ function MobileStage({ group, summary, pool, paused, onOpenMedia }) {
       </div>
 
       <div className="flex min-h-0 flex-1 flex-col gap-3 px-4 pb-24 pt-4">
-        <div className="fb-rise" style={{ "--delay": "300ms" }}>
+        <div className="fb-rise" style={{ "--delay": "200ms" }}>
           <TripInfo group={group} summary={summary} />
         </div>
 
         <div
           className="fb-rise fb-surface relative min-h-0 flex-1 rounded-3xl p-1.5"
-          style={{ "--delay": "500ms" }}
+          style={{ "--delay": "350ms" }}
           onTouchStart={(e) => setTouchX(e.touches[0].clientX)}
           onTouchEnd={handleTouchEnd}
         >
@@ -602,7 +702,6 @@ export default function FeedbackPage() {
   const [leaving, setLeaving] = useState(null); // trip that is animating out
   const [dir, setDir] = useState(0); // 1 = going down, -1 = going up
   const busy = useRef(false); // blocks scroll while a transition plays
-  const lastWheel = useRef(0);
 
   const [modalOpen, setModalOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
@@ -635,8 +734,10 @@ export default function FeedbackPage() {
   // The page is full screen, so the browser page behind it should not scroll
   useEffect(() => {
     document.body.style.overflow = "hidden";
+    document.documentElement.style.overscrollBehavior = "none";
     return () => {
       document.body.style.overflow = "";
+      document.documentElement.style.overscrollBehavior = "";
     };
   }, []);
 
@@ -651,7 +752,7 @@ export default function FeedbackPage() {
   // Move to another trip. Ignored while a transition is playing.
   const go = useCallback(
     (to) => {
-      if (busy.current || to < 0 || to >= visible.length || to === index) return;
+      if (busy.current || to < 0 || to >= visible.length || to === index) return false;
       busy.current = true;
       setDir(to > index ? 1 : -1);
       setLeaving(visible[index]);
@@ -660,54 +761,26 @@ export default function FeedbackPage() {
         setLeaving(null);
         busy.current = false;
       }, TRANSITION_MS[layout]);
+      return true;
     },
     [index, visible, layout]
   );
 
-  // Mouse wheel, touch swipe and keyboard all do the same thing: go to the next or previous trip
-  useEffect(() => {
-    const overlayOpen = modalOpen || searchOpen || viewer;
-    let start = null;
+  // Wheel, trackpad, touch swipe and arrow keys all go to the next or previous trip
+  const overlayOpen = Boolean(modalOpen || searchOpen || viewer);
+  useTripScroll({ go, index, busy, enabled: !overlayOpen });
 
-    function onWheel(e) {
-      // Trackpads keep sending events after you stop. Only a fresh scroll (after a short pause) counts.
-      const pause = e.timeStamp - lastWheel.current;
-      lastWheel.current = e.timeStamp;
-      if (!overlayOpen && pause > 200 && Math.abs(e.deltaY) > 20) go(index + (e.deltaY > 0 ? 1 : -1));
-    }
-    function onTouchStart(e) {
-      start = { x: e.touches[0].clientX, y: e.touches[0].clientY };
-    }
-    function onTouchEnd(e) {
-      if (overlayOpen || !start) return;
-      const dx = e.changedTouches[0].clientX - start.x;
-      const dy = start.y - e.changedTouches[0].clientY;
-      // Only mostly-vertical swipes change the trip, so sideways swipes can be used inside a trip
-      if (Math.abs(dy) > 60 && Math.abs(dy) > Math.abs(dx)) go(index + (dy > 0 ? 1 : -1));
-      start = null;
-    }
+  useEffect(() => {
     function onKey(e) {
       if (e.key === "Escape") setSearchOpen(false);
-      if (overlayOpen) return;
-      if (e.key === "/") {
+      if (e.key === "/" && !overlayOpen) {
         e.preventDefault();
         setSearchOpen(true);
       }
-      if (e.key === "ArrowDown" || e.key === "PageDown") go(index + 1);
-      if (e.key === "ArrowUp" || e.key === "PageUp") go(index - 1);
     }
-
-    window.addEventListener("wheel", onWheel, { passive: true });
-    window.addEventListener("touchstart", onTouchStart, { passive: true });
-    window.addEventListener("touchend", onTouchEnd);
     window.addEventListener("keydown", onKey);
-    return () => {
-      window.removeEventListener("wheel", onWheel);
-      window.removeEventListener("touchstart", onTouchStart);
-      window.removeEventListener("touchend", onTouchEnd);
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [go, index, modalOpen, searchOpen, viewer]);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [overlayOpen]);
 
   function changeType(id) {
     setTypeFilter(id);
