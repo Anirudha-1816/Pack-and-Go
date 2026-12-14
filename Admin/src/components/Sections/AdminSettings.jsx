@@ -187,14 +187,7 @@ function Badge({ children, tone = "neutral", dot = false }) {
 }
 
 // A quiet info note (used once at the top of the page)
-function DemoNotice({ children = "Demo preview — changes are saved only in this browser." }) {
-  return (
-    <div className="flex items-start gap-2.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-3 text-sm text-slate-600">
-      <span aria-hidden="true" className="mt-0.5 grid h-4 w-4 shrink-0 place-items-center rounded-full bg-slate-400 text-[10px] font-bold text-white">i</span>
-      <p>{children}</p>
-    </div>
-  );
-}
+
 
 function Toggle({ title, description, checked, onChange }) {
   return (
@@ -637,12 +630,6 @@ export default function AdminSettings() {
         <p className="mt-1 text-sm text-slate-500">Manage your Pack&Go admin preferences and platform configuration.</p>
       </header>
 
-      <div className="mb-6 ">
-        <DemoNotice className=" text-red-500">
-          Profile, password, policies and activity logs are connected to the backend.
-          Sections marked Demo use sample data saved only in this browser.
-        </DemoNotice>
-      </div>
 
       <div className="flex flex-col gap-6 lg:flex-row lg:gap-8">
         {/* ---------- Left menu (scrolls sideways on phones) ---------- */}
