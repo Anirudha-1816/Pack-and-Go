@@ -95,7 +95,7 @@ app.use('/api/payments',paymentRouter)
 // Mount the more specific operator trip routes before the general operator API.
 app.use('/operator/trips', operatorTripRouter)
 app.use('/operator',operatorsRouter)
-app.use('/', adminSettingsRouter)
+app.use('/admin', adminSettingsRouter)
 
 
 
