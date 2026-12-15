@@ -10,7 +10,7 @@ export const loginRateLimiter = async (req, res, next) => {
   try {
 
    await limiterLogin.consume(req.ip);
-    console.log(req.ip)
+    // console.log(req.ip)
     next();
 
 
